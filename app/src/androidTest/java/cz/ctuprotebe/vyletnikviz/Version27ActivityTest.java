@@ -31,8 +31,8 @@ public class Version27ActivityTest {
             onView(withText("PŘIPOJENÍ K AI")).check(matches(isDisplayed()));
             onView(withText("1. AppDeploy • primární zdroj")).check(matches(isDisplayed()));
             onView(withText("2. OpenAI API • záložní klíč zatím chybí")).check(matches(isDisplayed()));
-            onView(withText("AppDeploy + volitelná OpenAI záloha. Přepnutí vždy potvrzujete.")).check(matches(isDisplayed()));
-            onView(withText(containsString("Nikdy sama nepřepne poskytovatele"))).check(matches(isDisplayed()));
+            onView(withText("AppDeploy + automatická OpenAI záloha při limitu.")).check(matches(isDisplayed()));
+            onView(withText(containsString("Automaticky přepne na OpenAI nejvýše jednou"))).check(matches(isDisplayed()));
         }
     }
 

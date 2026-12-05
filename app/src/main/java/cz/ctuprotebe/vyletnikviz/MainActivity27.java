@@ -97,7 +97,7 @@ public class MainActivity27 extends MainActivity {
         TextView provider = tv("Zdroj: AppDeploy", 15, false);
         root.addView(provider);
         root.addView(tv("Česko, svět, silné okruhy hráčů a občas pravdivá bizarnost. Každou otázku potom nezávisle zkontroluji, aby měla jedinou obhajitelnou odpověď.", 16, false));
-        root.addView(tv("Když AppDeploy jednoznačně oznámí kreditní nebo platební limit, přípravu zastavím a zeptám se, jestli chcete přepnout na OpenAI API. Bez vašeho potvrzení se zdroj nezmění.", 15, false));
+        root.addView(tv("Při limitu AppDeploy okamžitě přepnu na OpenAI API, pokud je uložený klíč. Přepnutí oznámím.", 15, false));
         Button pause = secondary("Uložit a pokračovat později");
         root.addView(pause);
 
@@ -115,11 +115,13 @@ public class MainActivity27 extends MainActivity {
         generationThread = new Thread(() -> {
             try {
                 JSONObject complete = serverClient.generate();
+                AI_BUSY.set(false);
                 finishGeneration(complete);
             } catch (Exception e) {
                 if (isAppDeployCreditLimit(e)) {
-                    try { markAppDeployCreditLimit(journal); } catch (Exception ignored) {}
+                    try { markAppDeployCreditLimit(journal, e); } catch (Exception ignored) {}
                 }
+                AI_BUSY.set(false);
                 runOnUiThread(() -> {
                     if (isDestroyed()) return;
                     generationRunning = false;
@@ -130,8 +132,6 @@ public class MainActivity27 extends MainActivity {
                         showProviderError(e);
                     }
                 });
-            } finally {
-                AI_BUSY.set(false);
             }
         }, "quiz-appdeploy-generation");
         generationThread.start();
@@ -224,12 +224,13 @@ public class MainActivity27 extends MainActivity {
             throw new IOException("Přípravu nelze uložit.");
     }
 
-    private void markAppDeployCreditLimit(JSONObject journal) throws Exception {
+    private void markAppDeployCreditLimit(JSONObject journal, Exception e) throws Exception {
+        boolean capacity = ((ServerQuizClient.ServerException)e).status == 429;
         journal.put("provider", PROVIDER_APPDEPLOY)
-                .put("appdeploy_credit_state", "http_402")
+                .put("appdeploy_credit_state", capacity ? "capacity_wait" : "http_402")
                 .put("last_credit_failure", PROVIDER_APPDEPLOY);
         prefs.edit().putString(PREF_PROVIDER_EVENT,
-                "AppDeploy: kreditní/platební limit (HTTP 402). Čeká se na vaše rozhodnutí.").apply();
+                "AppDeploy: limit AI.").apply();
         saveJournal(journal);
     }
 
@@ -243,8 +244,10 @@ public class MainActivity27 extends MainActivity {
     }
 
     static boolean isAppDeployCreditLimit(Exception e) {
-        return e instanceof ServerQuizClient.ServerException
-                && ((ServerQuizClient.ServerException) e).status == 402;
+        if (!(e instanceof ServerQuizClient.ServerException)) return false;
+        ServerQuizClient.ServerException s = (ServerQuizClient.ServerException)e;
+        return s.status == 402 || (s.status == 429 &&
+                ("capacity_wait".equals(s.code) || "ai_usage_limit_exceeded".equals(s.code)));
     }
 
     private void switchPendingProvider(String target) {
@@ -301,20 +304,51 @@ public class MainActivity27 extends MainActivity {
         try {
             JSONObject journal = new JSONObject(prefs.getString("ai_pending", "{}"));
             return PROVIDER_APPDEPLOY.equals(journal.optString("provider"))
-                    && "http_402".equals(journal.optString("appdeploy_credit_state"));
+                    && ("http_402".equals(journal.optString("appdeploy_credit_state")) || "capacity_wait".equals(journal.optString("appdeploy_credit_state")));
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    static boolean shouldAutoSwitch(JSONObject journal, boolean hasKey) {
+        return hasKey && PROVIDER_APPDEPLOY.equals(journal.optString("provider"))
+                && !journal.optBoolean("auto_openai_attempted");
+    }
+
+    private boolean autoSwitchToOpenAi() {
+        try {
+            JSONObject journal = new JSONObject(prefs.getString("ai_pending", "{}"));
+            if (!shouldAutoSwitch(journal, !getSecret().isEmpty())
+                    || !journal.has("context") || !journal.has("plan")) return false;
+            restoreGenerationContext(journal.getJSONObject("context"));
+            prepareProviderSwitch(journal, PROVIDER_OPENAI);
+            journal.put("auto_openai_attempted", true);
+            saveJournal(journal);
+            prefs.edit().putString(PREF_PROVIDER_EVENT,
+                    "AppDeploy → OpenAI API (automaticky při limitu).").apply();
+            toast("AppDeploy dosáhl limitu. Přecházím na OpenAI API.");
+            runGeneration(journal);
+            return true;
+        } catch (Exception ex) { return false; }
+    }
+
+    private void offlineFromPending() {
+        try {
+            JSONObject journal = new JSONObject(prefs.getString("ai_pending", ""));
+            restoreGenerationContext(journal.getJSONObject("context"));
+            offlineStart();
+        } catch (Exception ex) { setup(); }
     }
 
     void showProviderError(Exception e) {
         home();
 
         if (isAppDeployCreditLimit(e)) {
+            if (autoSwitchToOpenAi()) return;
             boolean hasOpenAi = !getSecret().isEmpty();
             AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                     .setTitle("AppDeploy má kreditní limit")
-                    .setMessage("AppDeploy vrátil HTTP 402 ještě před dokončením přípravy.\n\n"
+                    .setMessage("AppDeploy nyní hlásí limit nebo nedostupnou AI kapacitu.\n\n"
                             + (hasOpenAi
                             ? "Chcete přepnout tento kvíz na OpenAI API? Přepnutí se provede až po vašem potvrzení a další spotřeba půjde z OpenAI API kreditu."
                             : "OpenAI záloha zatím není nastavená. Můžete uložit API klíč a potom se rozhodnout, zda na ni přepnout."));
@@ -325,7 +359,7 @@ public class MainActivity27 extends MainActivity {
                 dialog.setPositiveButton("Nastavit OpenAI zálohu", (d, w) -> connection())
                         .setNegativeButton("Později", null);
             }
-            dialog.show();
+            dialog.setNeutralButton("Hrát offline", (d,w) -> offlineFromPending()).show();
             return;
         }
 
@@ -334,6 +368,7 @@ public class MainActivity27 extends MainActivity {
                     .setTitle("OpenAI záloha není nastavená")
                     .setMessage(e.getMessage() + "\n\nZadání zůstalo uložené.")
                     .setPositiveButton("Nastavit OpenAI zálohu", (d, w) -> connection())
+                    .setNeutralButton("Hrát offline", (d,w) -> offlineFromPending())
                     .setNegativeButton("Později", null)
                     .show();
             return;
@@ -345,7 +380,7 @@ public class MainActivity27 extends MainActivity {
                 boolean appDeployRecentlyLimited = false;
                 try {
                     JSONObject journal = new JSONObject(prefs.getString("ai_pending", "{}"));
-                    appDeployRecentlyLimited = "http_402".equals(journal.optString("appdeploy_credit_state"));
+                    appDeployRecentlyLimited = ("http_402".equals(journal.optString("appdeploy_credit_state")) || "capacity_wait".equals(journal.optString("appdeploy_credit_state")));
                 } catch (Exception ignored) {}
                 String warning = appDeployRecentlyLimited
                         ? "\n\nAppDeploy u tohoto kvízu už dříve hlásil HTTP 402, takže může být stále nedostupný."
@@ -357,6 +392,7 @@ public class MainActivity27 extends MainActivity {
                                 + "\n\nChcete zkusit přepnout tento kvíz zpět na AppDeploy? Přepnutí se provede až po vašem potvrzení.")
                         .setPositiveButton("Zkusit AppDeploy", (d, w) -> switchPendingProvider(PROVIDER_APPDEPLOY))
                         .setNegativeButton("Zůstat na OpenAI", null)
+                        .setNeutralButton("Hrát offline", (d,w) -> offlineFromPending())
                         .show();
                 return;
             }
@@ -365,6 +401,7 @@ public class MainActivity27 extends MainActivity {
                     .setMessage(OpenAiTransport.errorMessage(e)
                             + "\n\nOpenAI příprava zůstala uložená a pokračování naváže na stejný stav.")
                     .setPositiveButton("Pokračovat v přípravě", (d, w) -> resumeGeneration())
+                    .setNeutralButton("Hrát offline", (d,w) -> offlineFromPending())
                     .setNegativeButton("Později", null)
                     .show();
             return;
@@ -397,12 +434,12 @@ public class MainActivity27 extends MainActivity {
 
     @Override void connection() {
         base();
-        title("PŘIPOJENÍ K AI", "AppDeploy + volitelná OpenAI záloha. Přepnutí vždy potvrzujete.");
+        title("PŘIPOJENÍ K AI", "AppDeploy + automatická OpenAI záloha při limitu.");
 
         TextView primary = tv("1. AppDeploy • primární zdroj", 18, true);
         primary.setTextColor(GREEN);
         root.addView(primary);
-        root.addView(tv("Běžně generuje jako první. Pokud AppDeploy vrátí HTTP 402, aplikace přípravu zastaví, ukáže kde limit vznikl a zeptá se, zda chcete použít OpenAI.", 15, false));
+        root.addView(tv("Běžně generuje jako první. Při limitu nebo nedostupné AI kapacitě aplikace ihned použije uložený OpenAI klíč.", 15, false));
 
         boolean saved = !getSecret().isEmpty();
         TextView backup = tv(saved
@@ -410,7 +447,7 @@ public class MainActivity27 extends MainActivity {
                 : "2. OpenAI API • záložní klíč zatím chybí", 18, true);
         backup.setTextColor(saved ? GREEN : RED);
         root.addView(backup);
-        root.addView(tv("Při vyčerpaném OpenAI kreditu se aplikace zase zeptá, zda chcete zkusit AppDeploy. Nikdy sama nepřepne poskytovatele a nespustí druhou placenou přípravu bez potvrzení.", 15, false));
+        root.addView(tv("Při vyčerpaném OpenAI kreditu se aplikace zeptá, zda chcete zkusit AppDeploy nebo hrát offline. Automaticky přepne na OpenAI nejvýše jednou za přípravu.", 15, false));
 
         String event = prefs.getString(PREF_PROVIDER_EVENT, "");
         if (!event.isEmpty()) {
@@ -424,7 +461,7 @@ public class MainActivity27 extends MainActivity {
                 : "Vložte záložní OpenAI API klíč", "");
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         root.addView(key);
-        root.addView(tv("Klíč je uložený šifrovaně přes Android Keystore a není součástí APK ani GitHubu. Použije se jen po vašem potvrzení přepnutí na OpenAI.", 14, false));
+        root.addView(tv("Klíč je uložený šifrovaně přes Android Keystore a není součástí APK ani GitHubu. Použije se automaticky při limitu AppDeploy. Spotřeba OpenAI API se účtuje podle vašeho tarifu.", 14, false));
 
         Button save = btn(saved ? "Ponechat nebo změnit záložní klíč" : "Uložit záložní OpenAI klíč");
         save.setOnClickListener(v -> {
@@ -444,7 +481,7 @@ public class MainActivity27 extends MainActivity {
                 if (waitingForChoice) {
                     new AlertDialog.Builder(this)
                             .setTitle("OpenAI záloha je připravená")
-                            .setMessage("AppDeploy u uloženého kvízu hlásil HTTP 402. Chcete teď přepnout přípravu na OpenAI API?")
+                            .setMessage("AppDeploy u uloženého kvízu hlásil limit. Chcete teď přepnout přípravu na OpenAI API?")
                             .setPositiveButton("Přepnout na OpenAI", (d, w) -> switchPendingProvider(PROVIDER_OPENAI))
                             .setNegativeButton("Ne, zatím ne", (d, w) -> connection())
                             .show();

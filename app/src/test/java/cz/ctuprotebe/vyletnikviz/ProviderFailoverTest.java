@@ -48,6 +48,22 @@ public class ProviderFailoverTest {
                 () -> MainActivity27.prepareProviderSwitch(journal, "mystery"));
     }
 
+    @Test public void capacityWaitStopsPollingAndTriggersFallback() {
+        assertTrue(MainActivity27.isAppDeployCreditLimit(ServerQuizClient.processingSignal("capacity_wait",0,0)));
+        assertTrue(MainActivity27.isAppDeployCreditLimit(new ServerQuizClient.ServerException(429,"ai_usage_limit_exceeded","limit")));
+        assertFalse(MainActivity27.isAppDeployCreditLimit(ServerQuizClient.processingSignal("review",0,0)));
+    }
+
+    @Test public void automaticSwitchOnlyOnceAndOnlyWithKey() throws Exception {
+        JSONObject j = new JSONObject().put("provider", MainActivity27.PROVIDER_APPDEPLOY);
+        assertTrue(MainActivity27.shouldAutoSwitch(j,true));
+        assertFalse(MainActivity27.shouldAutoSwitch(j,false));
+        j.put("auto_openai_attempted",true);
+        assertFalse(MainActivity27.shouldAutoSwitch(j,true));
+        j.put("auto_openai_attempted",false).put("provider",MainActivity27.PROVIDER_OPENAI);
+        assertFalse(MainActivity27.shouldAutoSwitch(j,true));
+    }
+
     @Test public void onlyAppDeploy402CountsAsConfirmedAppDeployCreditSignal() {
         assertTrue(MainActivity27.isAppDeployCreditLimit(
                 new ServerQuizClient.ServerException(402, "APP_TEMPORARILY_UNAVAILABLE", "limit")));

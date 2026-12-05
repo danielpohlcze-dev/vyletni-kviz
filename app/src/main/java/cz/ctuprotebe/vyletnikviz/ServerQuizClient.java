@@ -114,6 +114,13 @@ final class ServerQuizClient {
         throw new IOException("Server se nepodařilo kontaktovat.");
     }
 
+    static IOException processingSignal(String stage, int round, int rejected) {
+        if ("capacity_wait".equals(stage))
+            return new ServerException(429, "capacity_wait",
+                    "AppDeploy nyní nemá volnou AI kapacitu nebo dosáhl limitu. Příprava je uložená.");
+        return new ProcessingException(stage, round, rejected);
+    }
+
     static String progressText(ProcessingException e) {
         if ("review".equals(e.stage))
             return "Otázky jsou hotové • teď je nezávisle kontroluji…";
@@ -146,7 +153,7 @@ final class ServerQuizClient {
                     round = processing.optInt("round", 0);
                     rejected = processing.optInt("rejected", 0);
                 } catch (Exception ignored) {}
-                throw new ProcessingException(stage, round, rejected);
+                throw processingSignal(stage, round, rejected);
             }
             if (status < 200 || status >= 300) {
                 String code = "";
