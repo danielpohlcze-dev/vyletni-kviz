@@ -1,0 +1,44 @@
+name: Vánoční kvíz – Android 16 a přepínání AI
+on:
+  push:
+    branches: ['codex/vanocni-kviz-2.7.6']
+    paths: ['app/src/androidTest/**', '.github/workflows/christmas-device-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - name: Povolit akceleraci
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: gradle connectedQualityAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=cz.ctuprotebe.vyletnikviz.ChristmasActivityTest,cz.ctuprotebe.vyletnikviz.Version27ActivityTest,cz.ctuprotebe.vyletnikviz.MainActivityTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: christmas-device-test-results
+          path: app/build/outputs/androidTest-results/
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: AppDeploy HTTP dostupnost bez generování
+        run: |
+          set -eu
+          code=$(curl --max-time 20 -sS -o /tmp/health -w '%{http_code}' 'https://api-v2.appdeploy.ai/app/vyletni-kviz-api-ylr7h4/api/_healthcheck')
+          echo "AppDeploy HTTP $code"
+          test "$code" = 200
