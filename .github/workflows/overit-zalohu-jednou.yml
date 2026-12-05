@@ -1,0 +1,40 @@
+name: Jednorázová zkouška záložního generátoru
+on:
+  push:
+    branches: [codex/overit-zalohu-20261205]
+permissions:
+  contents: read
+jobs:
+  jedna-otazka:
+    if: github.event.created && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Jeden krátký požadavek bez nástrojů
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        shell: python
+        run: |
+          import json, os, sys, urllib.error, urllib.request
+          key = os.environ.get("OPENAI_API_KEY")
+          if not key:
+              sys.exit("Testovací klíč v projektu není nastaven.")
+          body = {"model":"gpt-5.6-sol","reasoning":{"effort":"low"},"max_output_tokens":480,"store":False,
+                  "input":"Vytvoř jednu krátkou českou vánoční kvízovou otázku se čtyřmi různými možnostmi. Index správné odpovědi je od nuly.",
+                  "text":{"format":{"type":"json_schema","name":"quiz_probe","strict":True,"schema":{
+                      "type":"object","additionalProperties":False,"required":["question","options","correct"],
+                      "properties":{"question":{"type":"string"},"options":{"type":"array","items":{"type":"string"}},
+                                    "correct":{"type":"integer"}}}}}}
+          req = urllib.request.Request("https://api.openai.com/v1/responses", json.dumps(body).encode(),
+                    {"Authorization":"Bearer "+key,"Content-Type":"application/json"})
+          try:
+              with urllib.request.urlopen(req, timeout=85) as response:
+                  result = json.load(response)
+          except urllib.error.HTTPError as error:
+              info = json.load(error).get("error", {})
+              sys.exit("HTTP %s / %s" % (error.code, info.get("code") or info.get("type")))
+          assert result.get("status") == "completed", result.get("status")
+          answer = json.loads("".join(c["text"] for m in result["output"] for c in m.get("content",[]) if c["type"]=="output_text"))
+          assert len(set(answer["options"])) == 4 and 0 <= answer["correct"] < 4
+          print(answer["question"], "/", answer["options"][answer["correct"]])
+          print("HTTP 200, tokeny vstup/výstup:", result["usage"]["input_tokens"], result["usage"]["output_tokens"])
