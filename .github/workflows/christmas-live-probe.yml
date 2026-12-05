@@ -1,0 +1,38 @@
+name: Jedna vánoční otázka – živý test AppDeploy
+on:
+  push:
+    branches: ['codex/overit-appdeploy-vanoce-20261205']
+permissions:
+  contents: read
+jobs:
+  one-question:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Jeden požadavek s nejvýše jednou otázkou
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error, time
+          url='https://api-v2.appdeploy.ai/app/vyletni-kviz-api-ylr7h4/api/generate'
+          body={'app_token':'vk27_server_bridge_2026_09','request_id':'vk27_christmas_probe_20261205_01','context':{'count':1,'cats':['Vánoce – všeobecný přehled'],'diff':'Pohodová'},'plan':[{'slot':1,'assigned_player':'Test','requested_topic':'Vánoce – všeobecný přehled','mode':'vseobecny','hard':False,'difficulty':'Pohodová'}]}
+          for n in range(3):
+              req=urllib.request.Request(url, data=json.dumps(body).encode(),headers={'Content-Type':'application/json'},method='POST')
+              try:
+                  with urllib.request.urlopen(req,timeout=100) as r:
+                      status=r.status
+                      result=json.load(r)
+              except urllib.error.HTTPError as e:
+                  print('HTTP',e.code)
+                  print(e.read().decode()[:500])
+                  raise SystemExit(1)
+              print('HTTP',status)
+              if status==200:
+                  q=result['questions']
+                  assert len(q)==1 and len(set(q[0]['options']))==4 and 0<=q[0]['correct']<4
+                  assert q[0]['requested_topic']=='Vánoce – všeobecný přehled'
+                  print(json.dumps(q[0],ensure_ascii=False))
+                  break
+              if status!=202: raise SystemExit('Unexpected status')
+              time.sleep(5)
+          else: raise SystemExit('Generation still processing; no new request ID created.')
+          PY
