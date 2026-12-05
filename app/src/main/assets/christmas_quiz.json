@@ -1,0 +1,484 @@
+{
+  "questions": [
+    {
+      "question": "Kdy se v Česku slaví Štědrý den?",
+      "options": [
+        "24. prosince",
+        "25. prosince",
+        "26. prosince",
+        "6. ledna"
+      ],
+      "correct": 0,
+      "explanation": "Štědrý den připadá na 24. prosince.",
+      "hard": false
+    },
+    {
+      "question": "Kolik svící má běžný adventní věnec?",
+      "options": [
+        "Tři",
+        "Čtyři",
+        "Pět",
+        "Sedm"
+      ],
+      "correct": 1,
+      "explanation": "Každá svíce představuje jednu adventní neděli.",
+      "hard": false
+    },
+    {
+      "question": "Který světec je historickou předlohou Santa Clause?",
+      "options": [
+        "František z Assisi",
+        "Václav",
+        "Mikuláš z Myry",
+        "Martin z Tours"
+      ],
+      "correct": 2,
+      "explanation": "Tradice Santa Clause vychází z legend o štědrém biskupovi Mikuláši.",
+      "hard": true
+    },
+    {
+      "question": "Která země je spojena s písní Tichá noc?",
+      "options": [
+        "Itálie",
+        "Norsko",
+        "Francie",
+        "Rakousko"
+      ],
+      "correct": 3,
+      "explanation": "Píseň poprvé zazněla roku 1818 v Oberndorfu u Salcburku.",
+      "hard": false
+    },
+    {
+      "question": "Kdo napsal Vánoční koledu o lakomci Scroogeovi?",
+      "options": [
+        "Charles Dickens",
+        "Mark Twain",
+        "Jules Verne",
+        "Oscar Wilde"
+      ],
+      "correct": 0,
+      "explanation": "Dickens vydal Vánoční koledu roku 1843.",
+      "hard": false
+    },
+    {
+      "question": "Jaký plod se v Česku tradičně rozkrajuje kvůli věštění?",
+      "options": [
+        "Hruška",
+        "Jablko",
+        "Citron",
+        "Švestka"
+      ],
+      "correct": 1,
+      "explanation": "Hvězdička z jadérek bývá vykládána jako příznivé znamení.",
+      "hard": true
+    },
+    {
+      "question": "Kdo složil Českou mši vánoční?",
+      "options": [
+        "Antonín Dvořák",
+        "Bedřich Smetana",
+        "Jakub Jan Ryba",
+        "Leoš Janáček"
+      ],
+      "correct": 2,
+      "explanation": "Rybova mše začíná slovy Hej, mistře.",
+      "hard": false
+    },
+    {
+      "question": "Jak se jmenuje vánoční balet Petra Iljiče Čajkovského?",
+      "options": [
+        "Romeo a Julie",
+        "Giselle",
+        "Labutí jezero",
+        "Louskáček"
+      ],
+      "correct": 3,
+      "explanation": "Louskáček měl premiéru roku 1892.",
+      "hard": false
+    },
+    {
+      "question": "Kde podle biblického vyprávění narodil se Ježíš?",
+      "options": [
+        "Betlém",
+        "Nazaret",
+        "Jericho",
+        "Alexandrie"
+      ],
+      "correct": 0,
+      "explanation": "Betlém uvádějí evangelia podle Matouše a Lukáše.",
+      "hard": true
+    },
+    {
+      "question": "Která rostlina je v češtině známá jako vánoční hvězda?",
+      "options": [
+        "Břečťan popínavý",
+        "Pryšec nádherný",
+        "Růže šípková",
+        "Brčál menší"
+      ],
+      "correct": 1,
+      "explanation": "Barevné části pryšce jsou listeny, ne květní plátky.",
+      "hard": false
+    },
+    {
+      "question": "Odkud pochází rostlina vánoční hvězda?",
+      "options": [
+        "Japonsko",
+        "Island",
+        "Mexiko a Střední Amerika",
+        "Nový Zéland"
+      ],
+      "correct": 2,
+      "explanation": "Pryšec nádherný pochází z Mexika a částí Střední Ameriky.",
+      "hard": false
+    },
+    {
+      "question": "Jak se nazývá tradiční italský vánoční sladký chléb z Milána?",
+      "options": [
+        "Grissini",
+        "Focaccia",
+        "Ciabatta",
+        "Panettone"
+      ],
+      "correct": 3,
+      "explanation": "Panettone je vysoký kynutý moučník obvykle s rozinkami a kandovaným ovocem.",
+      "hard": true
+    },
+    {
+      "question": "Která země je proslulá tradicí vánoční sauny?",
+      "options": [
+        "Finsko",
+        "Portugalsko",
+        "Řecko",
+        "Malta"
+      ],
+      "correct": 0,
+      "explanation": "Vánoční sauna je tradiční součástí finských oslav.",
+      "hard": false
+    },
+    {
+      "question": "Kdo režíroval pohádku Tři oříšky pro Popelku z roku 1973?",
+      "options": [
+        "Jiří Menzel",
+        "Václav Vorlíček",
+        "Karel Zeman",
+        "Jan Svěrák"
+      ],
+      "correct": 1,
+      "explanation": "Pohádka vznikla v československo-východoněmecké koprodukci.",
+      "hard": false
+    },
+    {
+      "question": "Jak se jmenuje chlapec ve filmu Sám doma z roku 1990?",
+      "options": [
+        "Charlie Bucket",
+        "Harry Potter",
+        "Kevin McCallister",
+        "Peter Parker"
+      ],
+      "correct": 2,
+      "explanation": "Kevina ztvárnil Macaulay Culkin.",
+      "hard": true
+    },
+    {
+      "question": "Jak se říká 26. prosinci v anglicky mluvících zemích, například v Británii?",
+      "options": [
+        "Pancake Day",
+        "Thanksgiving",
+        "Halloween",
+        "Boxing Day"
+      ],
+      "correct": 3,
+      "explanation": "Boxing Day následuje po Christmas Day.",
+      "hard": false
+    },
+    {
+      "question": "Kdo je autorem příběhu o Grinchovi?",
+      "options": [
+        "Dr. Seuss",
+        "Roald Dahl",
+        "Hans Christian Andersen",
+        "Lewis Carroll"
+      ],
+      "correct": 0,
+      "explanation": "Kniha How the Grinch Stole Christmas! vyšla roku 1957.",
+      "hard": false
+    },
+    {
+      "question": "Jaké zvíře podle české tradice uvidí ten, kdo se na Štědrý den postí?",
+      "options": [
+        "Stříbrného jelena",
+        "Zlaté prasátko",
+        "Bílého koně",
+        "Zlatého kapra"
+      ],
+      "correct": 1,
+      "explanation": "Zlaté prasátko je známý český štědrovečerní zvyk.",
+      "hard": true
+    },
+    {
+      "question": "Který den se v Česku slaví svátek Tří králů?",
+      "options": [
+        "25. prosince",
+        "1. ledna",
+        "6. ledna",
+        "2. února"
+      ],
+      "correct": 2,
+      "explanation": "Svátek Zjevení Páně připadá v západní tradici na 6. ledna.",
+      "hard": false
+    },
+    {
+      "question": "Jaký dar mudrců není podle Matoušova evangelia uveden mezi třemi dary?",
+      "options": [
+        "Myrha",
+        "Zlato",
+        "Kadidlo",
+        "Stříbro"
+      ],
+      "correct": 3,
+      "explanation": "Evangelium jmenuje zlato, kadidlo a myrhu.",
+      "hard": false
+    },
+    {
+      "question": "Který nápoj se v němčině nazývá Glühwein?",
+      "options": [
+        "Svařené víno",
+        "Vaječný likér",
+        "Horká čokoláda",
+        "Jablečný mošt"
+      ],
+      "correct": 0,
+      "explanation": "Glühwein je kořeněné zahřáté víno.",
+      "hard": true
+    },
+    {
+      "question": "Která skupina vydala píseň Last Christmas?",
+      "options": [
+        "Queen",
+        "Wham!",
+        "ABBA",
+        "The Beatles"
+      ],
+      "correct": 1,
+      "explanation": "Wham! vydali Last Christmas roku 1984.",
+      "hard": false
+    },
+    {
+      "question": "Která zpěvačka proslavila píseň All I Want for Christmas Is You?",
+      "options": [
+        "Adele",
+        "Madonna",
+        "Mariah Carey",
+        "Cher"
+      ],
+      "correct": 2,
+      "explanation": "Píseň vyšla v roce 1994 na albu Merry Christmas.",
+      "hard": false
+    },
+    {
+      "question": "Kdo napsal pohádku Sněhová královna?",
+      "options": [
+        "Božena Němcová",
+        "Bratři Grimmové",
+        "Karel Čapek",
+        "Hans Christian Andersen"
+      ],
+      "correct": 3,
+      "explanation": "Andersenova pohádka vyšla roku 1844.",
+      "hard": true
+    },
+    {
+      "question": "Jaký geometrický tvar má základní symetrie sněhové vločky?",
+      "options": [
+        "Šestičetný",
+        "Pětičetný",
+        "Sedmičetný",
+        "Osmičetný"
+      ],
+      "correct": 0,
+      "explanation": "Krystalová struktura běžného ledu vede k šestičetné symetrii.",
+      "hard": false
+    },
+    {
+      "question": "Na které polokouli začíná kolem prosincového slunovratu astronomické léto?",
+      "options": [
+        "Severní",
+        "Jižní",
+        "Na obou",
+        "Na žádné"
+      ],
+      "correct": 1,
+      "explanation": "Jižní polokoule je v prosinci nakloněna ke Slunci.",
+      "hard": false
+    },
+    {
+      "question": "Který druh ryby patří k tradiční české štědrovečerní večeři?",
+      "options": [
+        "Treska obecná",
+        "Tuňák obecný",
+        "Kapr obecný",
+        "Losos atlantský"
+      ],
+      "correct": 2,
+      "explanation": "Kapr se stal typickou součástí českých Vánoc.",
+      "hard": true
+    },
+    {
+      "question": "Které koření pochází ze sušených poupat hřebíčkovce?",
+      "options": [
+        "Vanilka",
+        "Skořice",
+        "Kardamom",
+        "Hřebíček"
+      ],
+      "correct": 3,
+      "explanation": "Hřebíček tvoří usušená nerozvitá květní poupata.",
+      "hard": false
+    },
+    {
+      "question": "Která část rostliny je zdrojem skořice?",
+      "options": [
+        "Kůra",
+        "Kořen",
+        "List",
+        "Květ"
+      ],
+      "correct": 0,
+      "explanation": "Skořice se získává z vnitřní kůry skořicovníků.",
+      "hard": false
+    },
+    {
+      "question": "Který světec z Assisi je spojován s živým betlémem v Grecciu roku 1223?",
+      "options": [
+        "Antonín",
+        "František",
+        "Dominik",
+        "Benedikt"
+      ],
+      "correct": 1,
+      "explanation": "František z Assisi uspořádal v Grecciu živé připomenutí narození Ježíše.",
+      "hard": true
+    },
+    {
+      "question": "Jak se jmenuje sob s červeným nosem z amerického vánočního příběhu?",
+      "options": [
+        "Comet",
+        "Dasher",
+        "Rudolph",
+        "Blitzen"
+      ],
+      "correct": 2,
+      "explanation": "Rudolph vznikl jako postava příběhu Roberta L. Maye roku 1939.",
+      "hard": false
+    },
+    {
+      "question": "Ve kterém městě stojí slavný vánoční strom před Rockefellerovým centrem?",
+      "options": [
+        "Seattle",
+        "Chicago",
+        "Boston",
+        "New York"
+      ],
+      "correct": 3,
+      "explanation": "Rockefellerovo centrum se nachází na Manhattanu.",
+      "hard": false
+    },
+    {
+      "question": "Které zvíře táhne podle tradice finského Joulupukkiho sáně?",
+      "options": [
+        "Sob",
+        "Velbloud",
+        "Los",
+        "Kůň"
+      ],
+      "correct": 0,
+      "explanation": "Sob je typickým zvířetem severského vánočního folkloru.",
+      "hard": true
+    },
+    {
+      "question": "Jak se jmenuje tradiční německý vánoční moučník s kandovaným ovocem?",
+      "options": [
+        "Tiramisu",
+        "Stollen",
+        "Macaron",
+        "Kouign-amann"
+      ],
+      "correct": 1,
+      "explanation": "Christstollen je obzvlášť spojován s Drážďany.",
+      "hard": false
+    },
+    {
+      "question": "Jak se jmenuje česká pohádka s písní Rozvíjej se, poupátko?",
+      "options": [
+        "Princezna ze mlejna",
+        "S čerty nejsou žerty",
+        "Pyšná princezna",
+        "Anděl Páně"
+      ],
+      "correct": 2,
+      "explanation": "Píseň zazní v Pyšné princezně z roku 1952.",
+      "hard": false
+    },
+    {
+      "question": "Kdo ztvárnil anděla Petronela ve filmu Anděl Páně?",
+      "options": [
+        "Miroslav Donutil",
+        "Jiří Macháček",
+        "Bolek Polívka",
+        "Ivan Trojan"
+      ],
+      "correct": 3,
+      "explanation": "Ivana Trojana doplňuje v roli čerta Uriáše Jiří Dvořák.",
+      "hard": true
+    },
+    {
+      "question": "Jak se jmenuje vánoční píseň původně nazvaná One Horse Open Sleigh?",
+      "options": [
+        "Jingle Bells",
+        "Silent Night",
+        "White Christmas",
+        "Deck the Halls"
+      ],
+      "correct": 0,
+      "explanation": "Píseň Jamese Lorda Pierponta vyšla pod původním názvem roku 1857.",
+      "hard": false
+    },
+    {
+      "question": "Který materiál se tradičně lil do vody při českém štědrovečerním věštění?",
+      "options": [
+        "Sklo",
+        "Olovo",
+        "Papír",
+        "Dřevo"
+      ],
+      "correct": 1,
+      "explanation": "Tradičně se lilo olovo; dnes se používají i bezpečnější alternativy.",
+      "hard": false
+    },
+    {
+      "question": "Jak se nazývá období čtyř neděl před Vánocemi v západní křesťanské tradici?",
+      "options": [
+        "Letnice",
+        "Půst",
+        "Advent",
+        "Masopust"
+      ],
+      "correct": 2,
+      "explanation": "Advent je obdobím očekávání Vánoc.",
+      "hard": true
+    },
+    {
+      "question": "Která rostlina se tradičně zavěšuje o Vánocích a spojuje s polibkem?",
+      "options": [
+        "Heřmánek",
+        "Kopřiva",
+        "Levandule",
+        "Jmelí"
+      ],
+      "correct": 3,
+      "explanation": "Polibek pod jmelím je známý vánoční zvyk.",
+      "hard": false
+    }
+  ]
+}
