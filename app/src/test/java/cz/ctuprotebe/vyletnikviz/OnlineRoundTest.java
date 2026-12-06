@@ -148,4 +148,70 @@ public class OnlineRoundTest {
         String king="Vratislav II. získal v roce 1085 jako první český panovník královský titul, i když byl pouze nedědičný.";
         assertEquals("Správná odpověď je Vratislav II.",OnlineRound.shortFreeExplanation(king,"Vratislav II."));
     }
+
+    @Test public void parallelRoundOverlapsRemainingNineteenAndKeepsEleven() throws Exception {
+        JSONObject r=round(30,true);
+        Network initial=new Network();
+        run(r,initial);run(r,initial);
+        JSONArray keep=new JSONArray();
+        for(int i=0;i<11;i++) keep.put(r.getJSONArray("ready").getJSONObject(i));
+        r.put("ready",keep);
+        String snapshot=keep.toString();
+        java.util.concurrent.CountDownLatch both=new java.util.concurrent.CountDownLatch(2);
+        List<Integer> sizes=Collections.synchronizedList(new ArrayList<>());
+        List<String> statuses=Collections.synchronizedList(new ArrayList<>());
+        Set<String> calls=Collections.synchronizedSet(new HashSet<>());
+        OnlineRound.Network net=new OnlineRound.Network(){
+            final ThreadLocal<Network> delegate=ThreadLocal.withInitial(Network::new);
+            public boolean hasKey(){return true;}
+            public JSONArray sources(JSONArray slots,String seed)throws Exception{
+                sizes.add(slots.length());return delegate.get().sources(slots,seed);
+            }
+            public JSONObject paid(JSONObject call,JSONObject body)throws Exception{
+                calls.add(call.getString("call_token"));
+                if(new JSONObject(body.getString("input")).has("slots")){
+                    both.countDown();
+                    assertTrue("Both authoring jobs must start before either can finish",both.await(5,java.util.concurrent.TimeUnit.SECONDS));
+                }
+                return delegate.get().paid(call,body);
+            }
+            public JSONObject free(JSONObject job){throw new AssertionError();}
+        };
+        assertTrue(ParallelRound.eligible(r,true));
+        ParallelRound.generate(r,net,()->{},()->{},statuses::add);
+        assertEquals(30,OnlineRound.playable(r).length());
+        assertEquals(4,calls.size());
+        Collections.sort(sizes);assertEquals(Arrays.asList(9,10),sizes);
+        JSONArray preserved=new JSONArray();
+        for(int i=0;i<11;i++)preserved.put(r.getJSONArray("ready").getJSONObject(i));
+        assertEquals(snapshot,preserved.toString());
+        assertTrue(statuses.contains("Ověřeno a uloženo: 30/30."));
+        assertFalse(ParallelRound.eligible(r,true));
+    }
+    @Test public void parallelResumeReusesDraftsAndCompletedSibling() throws Exception {
+        JSONObject r=round(30,true);
+        Map<String,Integer> invocations=new java.util.concurrent.ConcurrentHashMap<>();
+        java.util.concurrent.atomic.AtomicBoolean fail=new java.util.concurrent.atomic.AtomicBoolean(true);
+        OnlineRound.Network net=new OnlineRound.Network(){
+            final ThreadLocal<Network> delegate=ThreadLocal.withInitial(Network::new);
+            public boolean hasKey(){return true;}
+            public JSONArray sources(JSONArray slots,String seed)throws Exception{return delegate.get().sources(slots,seed);}
+            public JSONObject paid(JSONObject call,JSONObject body)throws Exception{
+                String id=call.getString("call_token");
+                invocations.merge(id,1,Integer::sum);
+                if(id.contains("_p10_") && id.endsWith("_review") && fail.getAndSet(false)) throw new SocketTimeoutException();
+                return delegate.get().paid(call,body);
+            }
+            public JSONObject free(JSONObject job){throw new AssertionError();}
+        };
+        assertThrows(SocketTimeoutException.class,()->ParallelRound.generate(r,net,()->{},()->{},s->{}));
+        assertEquals(20,r.getJSONArray("ready").length());
+        assertTrue(OnlineRound.playable(r).length()<30);
+        JSONObject restored=new JSONObject(r.toString());
+        ParallelRound.generate(restored,net,()->{},()->{},s->{});
+        assertEquals(30,OnlineRound.playable(restored).length());
+        assertEquals(6,invocations.size());
+        for(Map.Entry<String,Integer> entry:invocations.entrySet())
+            assertEquals(entry.getKey().contains("_p10_") && entry.getKey().endsWith("_review")?2:1,entry.getValue().intValue());
+    }
 }
