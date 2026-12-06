@@ -80,6 +80,7 @@ final class OnlineRound {
     static void generate(JSONObject round, Network net, QuizGeneration.Checkpoint save, QuizGeneration.Progress status) throws Exception {
         int first=playable(round).length(), total=round.getJSONArray("plan").length();
         if (first >= total) return;
+        int acceptedBefore=round.getJSONArray("ready").length();
         int batchSize="openai".equals(round.getString("provider")) ? OPENAI_BATCH : (first==0?FIRST:FOLLOWING);
         int end=round.optInt("batch_end",Math.min(total,first+batchSize));
         round.put("batch_end",end);
@@ -127,8 +128,9 @@ final class OnlineRound {
                 round.remove("batch_end"); save.save(); return;
             }
             save.save();
-            // Play any verified leading questions straight away. Missing slots are repaired at the next boundary.
-            if (playable(round).length()>first) return;
+            // Persist every verified question, even when the first slot is missing.
+            // The caller schedules only the missing slots while the whole quiz is still being prepared.
+            if (round.getJSONArray("ready").length()>acceptedBefore) return;
         }
         throw new QuizGeneration.QualityException("Některé otázky neprošly kontrolou. Můžete pokračovat od uloženého místa.");
     }
