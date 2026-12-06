@@ -211,8 +211,8 @@ final class OnlinePlay {
     private void showError(Exception e) {
         String message=e instanceof OpenAiTransport.ApiException ? e.getMessage()
                 : e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException ?
-                "Telefon se nepřipojil k internetu. Po obnovení dat můžete pokračovat."
-                : e instanceof java.net.SocketTimeoutException ? "Server nestihl odpovědět. Pokračování naváže na uloženou přípravu."
+                "Nepodařilo se spojit s AI serverem ani po opakovaných pokusech. Wi-Fi může fungovat normálně. Hotové otázky zůstávají uložené; pokračování naváže na rozpracovanou úlohu."
+                : e instanceof java.net.SocketTimeoutException ? "AI server nestihl odpovědět. Hotové otázky zůstávají uložené; pokračování naváže na uloženou přípravu."
                 : e instanceof ServerQuizClient.ServerException || e instanceof QuizGeneration.QualityException || e instanceof IOException ?
                 e.getMessage() : "Data od poskytovatele se nepodařilo načíst. Můžete přípravu zopakovat.";
         new AlertDialog.Builder(a).setTitle("Příprava čeká").setMessage(message)
