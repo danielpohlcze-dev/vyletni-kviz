@@ -35,15 +35,15 @@ public class MainActivity extends Activity {
  static final String CHRISTMAS_CATEGORY="Vánoce – všeobecný přehled";
  static final String[] CATS={"Česko","Svět","Historie","Zeměpis","Příroda","Věda a technika","Kultura","Film a televize","Hudba","Sport","Český jazyk","Gastronomie","Zajímavosti",CHRISTMAS_CATEGORY};
  final int NAVY=Color.rgb(25,50,74),RED=Color.rgb(217,45,58),PINK=Color.rgb(179,60,134),BLUE=Color.rgb(38,119,168),GREEN=Color.rgb(32,132,92),GOLD=Color.rgb(190,132,22),SOFT=Color.rgb(242,246,243),CREAM=Color.rgb(251,248,239),INK=Color.rgb(29,42,47),ORANGE=Color.rgb(232,124,64);
- LinearLayout root,answers; SharedPreferences prefs; ToneGenerator tones;
+ LinearLayout root,answers; SharedPreferences prefs; ToneGenerator tones; boolean audioUnavailable;
  ArrayList<Question> quiz=new ArrayList<>(); ArrayList<Player> players=new ArrayList<>(); Config cfg; State game;
  ArrayList<String> selectedPhotos=new ArrayList<>(); LinearLayout photoHolder; Button photoButton;
  int pendingPhotoHistoryIndex=-1;
  ArrayDeque<State> undo=new ArrayDeque<>(),redo=new ArrayDeque<>();
  static final int PICK_PHOTOS=4401;
 
- public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("quiz",MODE_PRIVATE);tones=new ToneGenerator(AudioManager.STREAM_MUSIC,70);home();}
- protected void onDestroy(){if(aiTransport!=null)aiTransport.pause();if(generationThread!=null)generationThread.interrupt();tones.release();super.onDestroy();}
+ public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("quiz",MODE_PRIVATE);home();}
+ protected void onDestroy(){if(aiTransport!=null)aiTransport.pause();if(generationThread!=null)generationThread.interrupt();releaseTones();super.onDestroy();}
  TextView tv(String s,int z,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(z);v.setTextColor(Color.rgb(23,33,43));v.setPadding(12,10,12,10);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
  GradientDrawable shape(int color,float radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(radius);return g;}
  void gap(View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,top,0,0);v.setLayoutParams(p);}
@@ -214,7 +214,27 @@ public class MainActivity extends Activity {
  void remember(){undo.push(game.copy());if(undo.size()>100)undo.removeLast();redo.clear();}
  void undo(){if(undo.isEmpty())return;redo.push(game.copy());game=undo.pop();question();}
  void redo(){if(redo.isEmpty())return;undo.push(game.copy());game=redo.pop();question();}
- void sound(boolean ok){if(!cfg.sound)return;tones.startTone(ok?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_PROP_NACK,ok?180:120);if(Build.VERSION.SDK_INT>=26)((android.os.Vibrator)getSystemService(VIBRATOR_SERVICE)).vibrate(android.os.VibrationEffect.createOneShot(ok?45:25,80));}
+ void releaseTones(){
+  ToneGenerator generator=tones;
+  tones=null;
+  if(generator!=null)try{generator.release();}catch(RuntimeException ignored){}
+ }
+ void sound(boolean ok){
+  if(!cfg.sound)return;
+  // Android may reject audio initialization. Sound must never prevent play.
+  if(!audioUnavailable)try{
+   if(tones==null)tones=new ToneGenerator(AudioManager.STREAM_MUSIC,70);
+   tones.startTone(ok?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_PROP_NACK,ok?180:120);
+  }catch(RuntimeException e){
+   audioUnavailable=true;
+   releaseTones();
+   android.util.Log.w("VyletniKviz","Answer sound unavailable",e);
+  }
+  if(Build.VERSION.SDK_INT>=26){
+   android.os.Vibrator vibrator=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);
+   if(vibrator!=null&&vibrator.hasVibrator())vibrator.vibrate(android.os.VibrationEffect.createOneShot(ok?45:25,80));
+  }
+ }
  JSONArray doubles(double[] a)throws JSONException{JSONArray x=new JSONArray();for(double v:a)x.put(v);return x;}
  JSONArray ints(int[] a){JSONArray x=new JSONArray();for(int v:a)x.put(v);return x;}
  JSONArray bools(boolean[] a){JSONArray x=new JSONArray();for(boolean v:a)x.put(v);return x;}
