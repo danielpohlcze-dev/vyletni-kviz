@@ -44,24 +44,39 @@ public class OnlineRoundDeviceTest {
         } catch(Exception e){throw new AssertionError(e);}
     }
 
-    @Test public void firstThreeOpenImmediatelyAndLaterSlotsAppendWithoutResettingScores()throws Exception{
+    @Test public void preparesTheWholeRoundBeforePlayingAndRestoresScoresWithoutNetwork()throws Exception{
         try(ActivityScenario<MainActivity27> s=ActivityScenario.launch(MainActivity27.class)){
             s.onActivity(a->{
-                seed(a,"Zkouška","",MainActivity.CHRISTMAS_CATEGORY,true);
-                a.resumeGeneration();assertFalse(a.prefs.contains("ai_pending"));assertTrue(a.prefs.contains("resume"));assertEquals(3,a.quiz.size());assertEquals(10,a.displayQuestionCount());
-                a.answer(a.quiz.get(0).correct);a.next();assertEquals(1,a.game.index);
+                seed(a,"Zkouška celé sady","",MainActivity.CHRISTMAS_CATEGORY,true);
+                a.resumeGeneration();
+                assertNull("Three available questions do not unlock play",a.game);
+                assertTrue(a.prefs.contains("ai_pending"));
             });
             final boolean[] done={false};
-            for(int i=0;i<100&&!done[0];i++){
-                s.onActivity(a->done[0]=a.quiz.size()==10);
-                if(!done[0])Thread.sleep(40);
+            for(int i=0;i<120&&!done[0];i++){
+                s.onActivity(a->done[0]=a.prefs.contains("ai_prepared"));
+                if(!done[0])Thread.sleep(50);
             }
-            assertTrue("The prepared next batch was delivered",done[0]);
-            s.recreate();s.onActivity(a->{a.resume();assertEquals(1,a.game.index);assertEquals(1.0,a.game.scores[0],.0001);
+            assertTrue("The whole round should be ready",done[0]);
+            s.onActivity(a->{
+                assertFalse(a.prefs.contains("ai_pending"));
+                assertNull(a.game);
+                a.openPrepared();
+                assertNotNull(a.game);
                 assertEquals(10,a.quiz.size());
+                assertEquals(10,a.displayQuestionCount());
+                assertTrue("Finished preparation is independent of generation while playing",a.cfg.roundId.isEmpty());
+                a.answer(a.quiz.get(0).correct);
+                a.next();
+            });
+            s.recreate();
+            s.onActivity(a->{
+                a.resume();assertEquals(1,a.game.index);assertEquals(1.0,a.game.scores[0],.0001);
+                assertEquals(10,a.quiz.size());assertTrue(a.cfg.roundId.isEmpty());
                 for(int i=1;i<10;i++){a.answer(a.quiz.get(i).correct);a.next();}
                 assertTrue(a.gameFinished);assertFalse(a.prefs.contains("resume"));
-                assertTrue(a.prefs.getString("history","").contains("Zkouška"));});
+                assertTrue(a.prefs.getString("history","").contains("Zkouška celé sady"));
+            });
         }
     }
 }
