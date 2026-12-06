@@ -42,7 +42,8 @@ final class ParallelRound {
                     local.put(new JSONObject(slot.toString()).put("slot",local.length()+1));
                 }
                 lanes.put(new JSONObject().put("mapping",mapping).put("round",OnlineRound.create(
-                    full.getString("id")+"_p"+start,local,full.getJSONObject("context"),seen,true)));
+                    full.getString("id")+"_p"+start,local,full.getJSONObject("context"),seen,true)
+                    .put("engine",full.optInt("engine"))));
             }
             full.put("parallel",lanes); save.save();
         }
