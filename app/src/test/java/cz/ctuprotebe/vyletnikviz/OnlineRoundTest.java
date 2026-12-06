@@ -214,4 +214,53 @@ public class OnlineRoundTest {
         for(Map.Entry<String,Integer> entry:invocations.entrySet())
             assertEquals(entry.getKey().contains("_p10_") && entry.getKey().endsWith("_review")?2:1,entry.getValue().intValue());
     }
+
+    @Test public void engineStartsDirectAndSuppliesAVerifiedReserveInTwoCalls() throws Exception {
+        JSONObject r=round(10,false);
+        for(int i=0;i<10;i++)r.getJSONArray("plan").getJSONObject(i)
+            .put("requested_topic","Vánoce").put("hard",false);
+        assertTrue(OnlineRound.useDirectEngine(r));
+        Network n=new Network(){
+            @Override public JSONObject paid(JSONObject call,JSONObject body)throws Exception {
+                assertTrue(call.getBoolean("interactive"));
+                JSONObject input=new JSONObject(body.getString("input"));
+                JSONArray out=new JSONArray();
+                int count;
+                if(input.has("slots")){
+                    drafts++;count=input.getJSONArray("slots").length();
+                    assertEquals(13,count);
+                    for(int i=1;i<=count;i++)out.put(new JSONObject().put("slot",i)
+                        .put("question","Co bylo v Česku zvykem číslo "+i+"?").put("options",options())
+                        .put("correct",1).put("source",-1).put("evidence",""));
+                    return envelope("questions",out);
+                }
+                reviews++;count=input.getJSONArray("items").length();
+                assertEquals(13,count);
+                for(int i=1;i<=count;i++)out.put(new JSONObject().put("slot",i)
+                        .put("answer",i==3||i==11?0:1).put("why","Vysvětlení ověřené odpovědi."));
+                return envelope("reviews",out);
+            }
+        };
+        run(r,n);
+        assertEquals(10,OnlineRound.playable(r).length());
+        assertEquals("Co bylo v Česku zvykem číslo 12?",OnlineRound.playable(r).getJSONObject(2).getString("question"));
+        assertEquals(0,n.freeCalls);assertEquals(1,n.drafts);assertEquals(1,n.reviews);
+    }
+    @Test public void migrateLegacyFreeWaitWithoutStartingAnotherFreeRequest() throws Exception {
+        JSONObject r=round(10,false);
+        Network n=new Network();run(r,n);assertEquals(3,OnlineRound.playable(r).length());
+        String before=r.getJSONArray("ready").toString();
+        r.put("batch_end",8).put("batch",new JSONObject().put("request_id","old-provider-job"));
+        assertTrue(OnlineRound.useDirectEngine(r));assertFalse(r.has("batch"));assertFalse(r.has("batch_end"));
+        assertEquals(before,r.getJSONArray("ready").toString());assertEquals("openai",r.getString("provider"));
+        run(r,n);assertEquals(10,OnlineRound.playable(r).length());assertEquals(1,n.freeCalls);
+    }
+    @Test public void directMigrationKeepsAnAlreadySubmittedPaidPhase() throws Exception {
+        JSONObject r=round(10,true);
+        JSONObject batch=new JSONObject().put("author",new JSONObject().put("pending_response",
+            new JSONObject().put("id","resp_123456")));
+        r.put("batch",batch);
+        assertFalse(OnlineRound.useDirectEngine(r));
+        assertEquals(batch.toString(),r.getJSONObject("batch").toString());
+    }
 }
