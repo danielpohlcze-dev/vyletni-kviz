@@ -137,8 +137,10 @@ public class OnlineRoundTest {
     }
     @Test public void duplicatesAcrossTripsNeverBecomePlayable()throws Exception{
         JSONObject r=round(3,true);r.getJSONArray("recent").put("Co označuje Téma 1?");Network n=new Network();
-        assertThrows(QuizGeneration.QualityException.class,()->run(r,n));assertEquals(2,r.getJSONArray("ready").length());
-        assertEquals(0,OnlineRound.playable(r).length());assertEquals(Arrays.asList(3,1),n.batches);
+        run(r,n);assertEquals(2,r.getJSONArray("ready").length());
+        assertThrows(QuizGeneration.QualityException.class,()->run(r,n));
+        assertEquals(2,r.getJSONArray("ready").length());
+        assertEquals(0,OnlineRound.playable(r).length());assertEquals(Arrays.asList(3,1,1),n.batches);
     }
     @Test public void checkedLongFreeAnswerUsesCompleteClauseOrShortAnswer(){
         String whale="Plejtvák obrovský je největším žijícím savcem i živočichem na světě; žralok obrovský je sice velký, ale patří mezi paryby.";
