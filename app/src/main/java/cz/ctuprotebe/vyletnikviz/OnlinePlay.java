@@ -123,10 +123,10 @@ final class OnlinePlay {
     }
 
     private void showWaiting(){
-        a.base(); a.title(first?"CHYSTÁM PRVNÍ OTÁZKY":"CHYSTÁM DALŠÍ OTÁZKY",a.cfg.title+" • "+a.cfg.count+" otázek");
+        a.base(); a.title(first?"PŘIPRAVUJI CELÝ KVÍZ":"CHYSTÁM DALŠÍ OTÁZKY",a.cfg.title+" • "+a.cfg.count+" otázek");
         if(first){
             int done=0;try{done=OnlineRound.playable(read(active)).length();}catch(Exception ignored){}
-            a.root.addView(a.tv("Ověřeno a uloženo: "+done+"/"+a.cfg.count+". Jakmile jsou první otázky ověřené, můžeš hrát.",18,true));
+            a.root.addView(a.tv("Ověřeno a uloženo: "+done+"/"+a.cfg.count+". Hra začne, až budou hotové všechny otázky.",18,true));
         }
         progress=a.tv(first?"Připravuji další dávku otázek…":"Čekám na ověření dalších odpovědí…",18,true);
         a.root.addView(progress);
@@ -202,32 +202,18 @@ final class OnlinePlay {
         addTitles(seen,round.getJSONArray("ready"));
         a.prefs.edit().putString("online_recent",tail(seen).toString()).apply();
         if(first){
-            if(a.prefs.contains("resume")){
-                new AlertDialog.Builder(a).setTitle("Máš rozehraný kvíz")
-                    .setMessage("První ověřené otázky nového kvízu jsou připravené. Zahájením nového kvízu nahradíš rozehranou hru.")
-                    .setPositiveButton("Hrát nový",(d,w)->{
-                        try { startOnlineGame(qs); }
-                        catch(Exception e){lastError=e;showError(e);}
-                    })
-                    .setNegativeButton("Nechat rozehraný",(d,w)->a.home()).show();
-            }else startOnlineGame(qs);
+            if(qs.length()<round.getJSONArray("plan").length()){
+                showWaiting();
+                fetch();
+            }else{
+                a.storePrepared(new JSONObject().put("questions",qs),round.getJSONObject("context"),active);
+            }
             return;
         }
         a.parse(new JSONObject().put("questions",qs));a.cfg.personalized=true;a.specials();
         boolean advance=waiting;
         first=false;waiting=false;progress=null;lastError=null;
         if(advance){ a.advanceReady(); } else a.saveResume();
-    }
-
-    private void startOnlineGame(JSONArray qs) throws Exception {
-        a.parse(new JSONObject().put("questions",qs));
-        a.cfg.personalized=true;
-        a.gameFinished=false;
-        a.game=new MainActivity.State(a.players.size());
-        a.undo.clear();a.redo.clear();a.specials();
-        if(!a.saveResume(false,true))throw new IOException("Hru nelze bezpečně uložit. Zkus uvolnit místo v telefonu.");
-        first=false;waiting=false;progress=null;lastError=null;
-        a.question();
     }
 
     static String slowMessage(boolean noOpenAiKey) {
