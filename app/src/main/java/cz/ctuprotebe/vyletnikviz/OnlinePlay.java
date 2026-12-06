@@ -120,8 +120,12 @@ final class OnlinePlay {
     }
 
     private void showWaiting(){
-        a.base(); a.title(first?"CHYSTÁM PRVNÍ OTÁZKY":"CHYSTÁM DALŠÍ OTÁZKY",a.cfg.title+" • "+a.cfg.count+" otázek");
-        progress=a.tv(first?"Hledám podklady pro první tři otázky…":"Čekám na ověření dalších odpovědí…",18,true);
+        a.base(); a.title(first?"PŘIPRAVUJI CELÝ KVÍZ":"CHYSTÁM DALŠÍ OTÁZKY",a.cfg.title+" • "+a.cfg.count+" otázek");
+        if(first){
+            int done=0;try{done=OnlineRound.playable(read(active)).length();}catch(Exception ignored){}
+            a.root.addView(a.tv("Ověřeno a uloženo: "+done+"/"+a.cfg.count+" otázek. Hra začne až po dokončení celé sady.",18,true));
+        }
+        progress=a.tv(first?"Připravuji další dávku otázek…":"Čekám na ověření dalších odpovědí…",18,true);
         a.root.addView(progress);
         Button pause=a.secondary("Uložit a pokračovat později");pause.setOnClickListener(v->a.home());a.root.addView(pause);
     }
@@ -129,7 +133,7 @@ final class OnlinePlay {
     private void fetch(){
         if(busy || active.isEmpty()) return;
         busy=true;lastError=null;
-        final String id=active, key=a.getSecret();final long ticket=epoch;
+        final String id=active, key=a.getSecret();final long ticket=epoch;final boolean preparing=first;
         WORKER.execute(()->{
             if(ticket!=epoch) return;
             try {
@@ -142,7 +146,7 @@ final class OnlinePlay {
                 });
                 int before=firstOnDisk(a,id);
                 // Opening the app again can queue behind a previous request that already completed.
-                if(OnlineRound.playable(round).length()<=before) {
+                if(preparing || OnlineRound.playable(round).length()<=before) {
                     OnlineRound.generate(round,new OnlineRound.Network(){
                         void check() throws InterruptedIOException{
                             if(ticket!=epoch)throw new InterruptedIOException("Příprava je pozastavená.");
@@ -184,20 +188,24 @@ final class OnlinePlay {
     private void deliver(JSONObject round) throws Exception {
         JSONArray qs=OnlineRound.playable(round);
         if(qs.length()==0) throw new IOException("Server zatím nevrátil ověřenou otázku.");
+        if(first && qs.length()<round.getJSONArray("plan").length()){
+            showWaiting();
+            fetch();
+            return;
+        }
         Set<String> seen=new LinkedHashSet<>();
         JSONArray old=new JSONArray(a.prefs.getString("online_recent","[]"));
         for(int i=0;i<old.length();i++)seen.add(old.getString(i));
         addTitles(seen,round.getJSONArray("ready"));
         a.prefs.edit().putString("online_recent",tail(seen).toString()).apply();
+        if(first){
+            a.storePrepared(new JSONObject().put("questions",qs),round.getJSONObject("context"),active);
+            return;
+        }
         a.parse(new JSONObject().put("questions",qs));a.cfg.personalized=true;a.specials();
-        boolean start=first, advance=waiting && !first;
+        boolean advance=waiting;
         first=false;waiting=false;progress=null;lastError=null;
-        if(start){
-            a.start(); // Writes resumable questions and game state before clearing the pending marker.
-            a.prefs.edit().remove("ai_pending").apply();
-            for(String pref:a.prefs.getAll().keySet())
-                if(pref.startsWith("round_") && !pref.equals("round_"+active)) a.prefs.edit().remove(pref).apply();
-        } else if(advance){ a.advanceReady(); } else a.saveResume();
+        if(advance){ a.advanceReady(); } else a.saveResume();
     }
 
     private void showError(Exception e) {
