@@ -106,7 +106,7 @@ public class OnlineRoundTest {
         run(saved,n);assertEquals(Arrays.asList(10,1),n.batches);
         JSONArray result=OnlineRound.playable(saved);
         assertEquals(10,result.length());
-        for(int i=1;i<10;i++)assertTrue(result.getJSONObject(i).similar(r.getJSONArray("ready").getJSONObject(i-1)));
+        for(int i=1;i<10;i++)assertEquals(r.getJSONArray("ready").getJSONObject(i-1).toString(),result.getJSONObject(i).toString());
     }
     @Test public void freeLimitSwitchesOnceAndKeepsSameKey()throws Exception{
         JSONObject r=round(10,false);Network n=new Network();n.freeLimit=true;
