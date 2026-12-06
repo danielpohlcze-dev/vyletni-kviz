@@ -242,6 +242,7 @@ final class OnlinePlay {
                 : e instanceof java.net.SocketTimeoutException ? "AI server nestihl odpovědět. Hotové otázky zůstávají uložené; pokračování naváže na uloženou přípravu."
                 : e instanceof ServerQuizClient.ServerException || e instanceof QuizGeneration.QualityException || e instanceof IOException ?
                 e.getMessage() : "Data od poskytovatele se nepodařilo načíst. Můžete přípravu zopakovat.";
+        if(progress!=null)progress.setText("Zadání je uložené. "+message);
         new AlertDialog.Builder(a).setTitle("Příprava čeká").setMessage(message)
                 .setPositiveButton("Pokračovat", (d,w)->{lastError=null;showWaiting();fetch();})
                 .setNeutralButton("Připojení k AI",(d,w)->a.connection())
