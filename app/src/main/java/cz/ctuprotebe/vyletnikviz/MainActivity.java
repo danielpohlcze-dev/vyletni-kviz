@@ -121,12 +121,7 @@ public class MainActivity extends Activity {
    try{JSONObject complete=new QuizGeneration(journal,aiTransport,save,text->runOnUiThread(()->{if(!isDestroyed())progress.setText(text);})).run();
     runOnUiThread(()->{if(isDestroyed())return;generationRunning=false;
      try{
-      parse(complete);
-      if(quiz.size()!=cfg.count)throw new IOException("Kvíz není kompletní.");
-      JSONObject ready=new JSONObject().put("context",journal.getJSONObject("context")).put("result",complete);
-      if(!prefs.edit().putString("ai_prepared",ready.toString()).remove("ai_pending").commit())throw new IOException("Hotový kvíz nelze uložit.");
-      home();
-      new AlertDialog.Builder(this).setTitle("Kvíz připraven: "+cfg.count+"/"+cfg.count).setMessage("Všechny otázky, odpovědi a vysvětlení jsou uložené v telefonu. Můžete vypnout internet a vyrazit.").setPositiveButton("Hrát nyní",(d,w)->openPrepared()).setNegativeButton("Hrát na výletě",null).show();
+      storePrepared(complete,journal.getJSONObject("context"),null);
      }catch(Exception e){showGenerationError(e);}
     });
    }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;generationRunning=false;
@@ -134,6 +129,16 @@ public class MainActivity extends Activity {
     });
    }finally{AI_BUSY.set(false);}
   },"quiz-generation");generationThread.start();
+ }
+ void storePrepared(JSONObject complete,JSONObject context,String finishedRound)throws Exception{
+  parse(complete);
+  if(quiz.size()!=context.getInt("count")||quiz.isEmpty())throw new IOException("Kvíz není kompletní.");
+  JSONObject ready=new JSONObject().put("context",context).put("result",complete);
+  android.content.SharedPreferences.Editor transaction=prefs.edit().putString("ai_prepared",ready.toString()).remove("ai_pending");
+  if(finishedRound!=null&&!finishedRound.isEmpty())transaction.remove("round_"+finishedRound);
+  if(!transaction.commit())throw new IOException("Hotový kvíz nelze uložit.");
+  home();
+  new AlertDialog.Builder(this).setTitle("Kvíz připraven: "+quiz.size()+"/"+quiz.size()).setMessage("Všechny otázky, odpovědi a vysvětlení jsou uložené v telefonu. Můžete vypnout internet a vyrazit.").setPositiveButton("Hrát nyní",(d,w)->openPrepared()).setNegativeButton("Hrát na výletě",null).show();
  }
  void openPrepared(){
   if(!prefs.contains("ai_prepared")){home();return;}
