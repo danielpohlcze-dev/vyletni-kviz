@@ -48,7 +48,7 @@ public class OnlineRoundDeviceTest {
         try(ActivityScenario<MainActivity27> s=ActivityScenario.launch(MainActivity27.class)){
             s.onActivity(a->{
                 seed(a,"Zkouška","",MainActivity.CHRISTMAS_CATEGORY,true);
-                a.resumeGeneration();assertEquals(3,a.quiz.size());assertEquals(10,a.displayQuestionCount());
+                a.resumeGeneration();assertFalse(a.prefs.contains("ai_pending"));assertTrue(a.prefs.contains("resume"));assertEquals(3,a.quiz.size());assertEquals(10,a.displayQuestionCount());
                 a.answer(a.quiz.get(0).correct);a.next();assertEquals(1,a.game.index);
             });
             final boolean[] done={false};
