@@ -1,0 +1,52 @@
+name: Vyletni kviz 2.8.7 parallel full round
+on:
+  push:
+    branches: ['codex/rychlejsich-30-2.8.7']
+    paths: ['.github/workflows/quiz-thirty-287.yml']
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle testQualityUnitTest assembleQuality assembleQualityAndroidTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VyletniKviz-2.8.7-online-test
+          path: app/build/outputs/apk/quality/app-quality.apk
+          if-no-files-found: error
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-quiz-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify saved 11-of-30 recovery and whole-quiz launch
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install app/build/outputs/apk/quality/app-quality.apk
+            adb install app/build/outputs/apk/androidTest/quality/app-quality-androidTest.apk
+            adb shell input keyevent 82
+            adb shell am instrument -w -e class cz.ctuprotebe.vyletnikviz.ParallelThirtyDeviceTest,cz.ctuprotebe.vyletnikviz.NineOfTenDeviceTest,cz.ctuprotebe.vyletnikviz.OnlineRoundDeviceTest,cz.ctuprotebe.vyletnikviz.NativeBackendTransportTest cz.ctuprotebe.vyletnikviz.online287.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/quiz-fast-device.txt
+            grep -q 'OK (4 tests)' /tmp/quiz-fast-device.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quiz-282-qa-results
+          path: |
+            /tmp/quiz-fast-device.txt
+            app/build/test-results/testQualityUnitTest/*.xml
