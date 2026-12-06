@@ -13,11 +13,22 @@ def adb(*args):
 
 def tree():
     adb("shell", "uiautomator", "dump", "/sdcard/quiz-test.xml")
-    return ET.fromstring(adb("exec-out", "cat", "/sdcard/quiz-test.xml"))
+    root=ET.fromstring(adb("exec-out", "cat", "/sdcard/quiz-test.xml"))
+    # A cold CI emulator can show a system launcher ANR over the test app.
+    labels=[n.get("text","") for n in root.iter("node")]
+    if any("Quickstep" in v and "responding" in v for v in labels):
+        close=next((n for n in root.iter("node") if n.get("text")=="Close app"),None)
+        if close is not None:
+            x1,y1,x2,y2=map(int,re.findall(r"\d+",close.get("bounds")))
+            adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+            launch()
+            adb("shell", "uiautomator", "dump", "/sdcard/quiz-test.xml")
+            root=ET.fromstring(adb("exec-out", "cat", "/sdcard/quiz-test.xml"))
+    return root
 
-def find(needle, exact=False):
+def find(needle, exact=False, view=None):
     needle = needle.casefold()
-    for node in tree().iter("node"):
+    for node in (tree() if view is None else view).iter("node"):
         label = node.get("text", "").strip().casefold()
         if (label == needle if exact else needle in label) and node.get("bounds"):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
@@ -36,12 +47,14 @@ def tap(needle, *, scroll=None, exact=False, attempts=12):
             adb("shell", "input", "swipe", str(width//2), str(int(height*y1)), str(width//2), str(int(height*y2)), "420")
         else:
             time.sleep(.25)
+    print(adb("logcat","-b","crash","-d","-t","80"),flush=True)
     raise AssertionError(needle + ": " + ", ".join(e.get("text","") for e in tree().iter("node") if e.get("text")))
 
 def launch():
     adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 
 # Use a deliberately invalid local test value. The test never sends it to OpenAI.
+adb("shell","wm","dismiss-keyguard")
 adb("shell", "svc", "wifi", "disable")
 adb("shell", "svc", "data", "disable")
 assert "Success" in adb("install", "-r", APK)
@@ -55,14 +68,14 @@ tap("Uložit připojení",scroll="down")
 assert find("Klíč je uložený v telefonu")
 tap("Hlavní nabídka",scroll="down")
 tap("Rychlá hra ve dvou",scroll="down")
-if find("Příprava čeká"):
-    tap("Hlavní nabídka")
+for unused in range(10):
+    view=tree()
+    if find("Pokračovat v přípravě kvízu",view=view):
+        break
+    target=find("Hlavní nabídka",view=view) if find("Příprava čeká",view=view) else find("Uložit a pokračovat později",view=view)
+    if target: adb("shell","input","tap",*map(str,target))
 else:
-    assert find("CHYSTÁM PRVNÍ OTÁZKY")
-    if find("Příprava čeká"):
-        tap("Hlavní nabídka")
-    else:
-        tap("Uložit a pokračovat později")
+    raise AssertionError("The online game did not pause")
 assert find("Pokračovat v přípravě kvízu")
 adb("shell","am","force-stop",PACKAGE)
 assert "Success" in adb("install","-r",APK)
