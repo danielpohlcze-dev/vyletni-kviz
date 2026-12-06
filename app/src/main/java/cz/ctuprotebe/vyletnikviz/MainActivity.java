@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
  String today(){return new SimpleDateFormat("dd. MM. yyyy",Locale.forLanguageTag("cs-CZ")).format(new Date());}
  String num(double x){return Math.abs(x-Math.rint(x))<.001?String.valueOf((int)Math.rint(x)):String.format(Locale.forLanguageTag("cs-CZ"),"%.1f",x);}
 
- void home(){base();TextView mark=tv("⛰  VÝLETNÍ KVÍZ",30,true);mark.setTextColor(NAVY);root.addView(mark);root.addView(tv("Každý výlet má svůj příběh. Tenhle bude mít i vítěze.",18,false));Button n=btn("＋  Začít nový výlet");n.setBackground(shape(ORANGE,24));n.setOnClickListener(v->setup());root.addView(n);if(prefs.contains("ai_pending")){Button pending=btn("☁ Pokračovat v přípravě kvízu");pending.setOnClickListener(v->resumeGeneration());root.addView(pending);}if(prefs.contains("resume")){Button c=btn("▶  Pokračovat v rozehrané hře");c.setBackground(shape(GREEN,24));c.setOnClickListener(v->resume());root.addView(c);}Button h=secondary("📖  Kronika výletů");h.setOnClickListener(v->history());root.addView(h);Button s=secondary("🏆  Dlouhodobá tabulka");s.setOnClickListener(v->stats());root.addView(s);Button q=secondary("⚡  Rychlá hra ve dvou");q.setOnClickListener(v->quick());root.addView(q);Button c=secondary("⚙  Připojení k AI");c.setOnClickListener(v->connection());root.addView(c);TextView info=tv("Nové otázky vznikají online podle témat, která si vyberete.",14,false);info.setPadding(16,24,16,8);root.addView(info);}
+ void home(){base();TextView mark=tv("⛰  VÝLETNÍ KVÍZ",30,true);mark.setTextColor(NAVY);root.addView(mark);root.addView(tv("Každý výlet má svůj příběh. Tenhle bude mít i vítěze.",18,false));Button n=btn("＋  Začít nový výlet");n.setBackground(shape(ORANGE,24));n.setOnClickListener(v->setup());root.addView(n);if(prefs.contains("ai_prepared")){Button ready=btn("▶ Spustit připravený kvíz bez internetu");ready.setBackground(shape(GREEN,24));ready.setOnClickListener(v->openPrepared());root.addView(ready);}if(prefs.contains("ai_pending")){Button pending=btn("☁ Pokračovat v přípravě kvízu");pending.setOnClickListener(v->resumeGeneration());root.addView(pending);}if(prefs.contains("resume")){Button c=btn("▶  Pokračovat v rozehrané hře");c.setBackground(shape(GREEN,24));c.setOnClickListener(v->resume());root.addView(c);}Button h=secondary("📖  Kronika výletů");h.setOnClickListener(v->history());root.addView(h);Button s=secondary("🏆  Dlouhodobá tabulka");s.setOnClickListener(v->stats());root.addView(s);Button q=secondary("⚡  Rychlá hra ve dvou");q.setOnClickListener(v->quick());root.addView(q);Button c=secondary("⚙  Připojení k AI");c.setOnClickListener(v->connection());root.addView(c);TextView info=tv("Nové otázky připravíte online. Hotový kvíz se uloží do telefonu a můžete jej hrát i bez signálu.",14,false);info.setPadding(16,24,16,8);root.addView(info);}
  void quick(){cfg=new Config();cfg.title="Rychlý kvíz";cfg.date=today();players.clear();players.add(new Player("Barča","Psychologie",PINK));players.add(new Player("Dominik","Lední hokej",BLUE));cfg.count=10;cfg.cats.addAll(Arrays.asList("Česko","Svět","Historie","Příroda","Kultura"));generate(null);}
 
  void setup(){pendingPhotoHistoryIndex=-1;selectedPhotos.clear();base();title("NOVÝ VÝLET","Nejdřív vzpomínka, potom hráči a pravidla.");section("Výlet");EditText trip=edit("Název, například Okoř","Výlet");root.addView(trip);EditText date=edit("Datum",today());root.addView(date);EditText note=edit("Poznámka nebo hláška z výletu","");root.addView(note);section("Fotky na památku");photoHolder=new LinearLayout(this);photoHolder.setOrientation(LinearLayout.HORIZONTAL);root.addView(photoHolder);photoButton=secondary("＋ Přidat fotky (max. 5)");photoButton.setOnClickListener(v->pickPhotos());root.addView(photoButton);
@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
   section("Délka a obtížnost");Spinner count=spin("10 otázek","20 otázek","30 otázek","40 otázek");root.addView(count);Spinner diff=spin("Vyvážená","Pohodová","Náročná");root.addView(diff);
   section("Okruhy");ArrayList<CheckBox> boxes=new ArrayList<>();for(String c:CATS){CheckBox x=new CheckBox(this);x.setText(c);x.setTextSize(16);x.setChecked(Arrays.asList("Česko","Svět","Historie","Příroda","Věda a technika","Kultura","Zajímavosti").contains(c));boxes.add(x);root.addView(x);}
   section("Herní módy");CheckBox bizarre=check("Bizarní svět – pravdivé a podivné otázky",true);root.addView(bizarre);Spinner be=spin("Každých 5 otázek","Každých 8 otázek","Jednou za hru");root.addView(be);CheckBox strong=check("Silné okruhy jednotlivých hráčů",true);root.addView(strong);Spinner se=spin("Každá 3. osobní otázka","Každá 4. osobní otázka","Jednou za hru");root.addView(se);CheckBox sound=check("Zvuky a jemné vibrace",prefs.getBoolean("sound",true));root.addView(sound);
-  Button ai=btn("Spustit online kvíz");ai.setOnClickListener(v->{if(collect(rows,boxes,trip,date,note,count,diff,bizarre,be,strong,se,sound))generate(ai);});root.addView(ai);Button back=btn("Zpět");back.setOnClickListener(v->home());root.addView(back);
+  root.addView(tv("Připravte všechny zvolené otázky doma s internetem. Na výletě už internet nepotřebujete.",15,false));Button ai=btn("Vygenerovat a uložit kvíz");ai.setOnClickListener(v->{if(collect(rows,boxes,trip,date,note,count,diff,bizarre,be,strong,se,sound))generate(ai);});root.addView(ai);Button back=btn("Zpět");back.setOnClickListener(v->home());root.addView(back);
  }
  CheckBox check(String s,boolean on){CheckBox c=new CheckBox(this);c.setText(s);c.setTextSize(16);c.setChecked(on);return c;}
  void playerRow(LinearLayout holder,ArrayList<EditText[]> rows,String name,String topic){LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(10,8,10,8);card.setBackgroundColor(SOFT);EditText n=edit("Jméno hráče",name),t=edit("Silný okruh, například lední hokej",topic);card.addView(n);card.addView(t);Button del=btn("Odebrat hráče");del.setOnClickListener(v->{if(rows.size()<=2){toast("Musí zůstat alespoň 2 hráči");return;}int i=holder.indexOfChild(card);holder.removeView(card);rows.remove(i);});card.addView(del);holder.addView(card);rows.add(new EditText[]{n,t});}
@@ -82,6 +82,10 @@ public class MainActivity extends Activity {
 
  void generate(Button b){
   if(getSecret().isEmpty()){toast("Nejdřív vložte OpenAI API klíč v Připojení k AI");connection();return;}
+  if(prefs.contains("ai_prepared")){new AlertDialog.Builder(this).setTitle("Už máte připravený kvíz").setMessage("Původní kvíz zůstane uložený, dokud nebude nový kompletně hotový. Poté jej nový kvíz nahradí.").setPositiveButton("Připravit nový",(d,w)->chooseGeneration()).setNegativeButton("Zrušit",null).show();return;}
+  chooseGeneration();
+ }
+ void chooseGeneration(){
   if(prefs.contains("ai_pending"))new AlertDialog.Builder(this).setTitle("Máte rozpracovanou přípravu")
    .setMessage("Můžete pokračovat v uloženém kvízu nebo jej nahradit tímto novým zadáním.")
    .setPositiveButton("Pokračovat v uloženém",(d,w)->resumeGeneration()).setNegativeButton("Nahradit novým",(d,w)->newGeneration()).show();
@@ -116,13 +120,37 @@ public class MainActivity extends Activity {
   generationThread=new Thread(()->{
    try{JSONObject complete=new QuizGeneration(journal,aiTransport,save,text->runOnUiThread(()->{if(!isDestroyed())progress.setText(text);})).run();
     runOnUiThread(()->{if(isDestroyed())return;generationRunning=false;
-     try{parse(complete);cfg.personalized=true;start();prefs.edit().remove("ai_pending").apply();}catch(Exception e){showGenerationError(e);}
+     try{
+      parse(complete);
+      if(quiz.size()!=cfg.count)throw new IOException("Kvíz není kompletní.");
+      JSONObject ready=new JSONObject().put("context",journal.getJSONObject("context")).put("result",complete);
+      if(!prefs.edit().putString("ai_prepared",ready.toString()).remove("ai_pending").commit())throw new IOException("Hotový kvíz nelze uložit.");
+      home();
+      new AlertDialog.Builder(this).setTitle("Kvíz připraven: "+cfg.count+"/"+cfg.count).setMessage("Všechny otázky, odpovědi a vysvětlení jsou uložené v telefonu. Můžete vypnout internet a vyrazit.").setPositiveButton("Hrát nyní",(d,w)->openPrepared()).setNegativeButton("Hrát na výletě",null).show();
+     }catch(Exception e){showGenerationError(e);}
     });
    }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;generationRunning=false;
      if(aiTransport.paused){home();toast("Příprava je uložená. Můžete pokračovat později.");}else showGenerationError(e);
     });
    }finally{AI_BUSY.set(false);}
   },"quiz-generation");generationThread.start();
+ }
+ void openPrepared(){
+  if(!prefs.contains("ai_prepared")){home();return;}
+  if(prefs.contains("resume")){
+   new AlertDialog.Builder(this).setTitle("Máte rozehranou hru").setMessage("Připravený kvíz nahradí rozehranou hru. Můžete nejdřív dohrát původní hru.").setPositiveButton("Spustit nový",(d,w)->startPrepared()).setNegativeButton("Zrušit",null).show();
+  }else startPrepared();
+ }
+ void startPrepared(){
+  try{
+   JSONObject ready=new JSONObject(prefs.getString("ai_prepared",""));
+   restoreGenerationContext(ready.getJSONObject("context"));
+   parse(ready.getJSONObject("result"));
+   if(quiz.isEmpty()||quiz.size()!=cfg.count)throw new IOException("Neúplný kvíz.");
+   cfg.personalized=true;gameFinished=false;game=new State(players.size());undo.clear();redo.clear();specials();
+   if(!saveResume(true))throw new IOException("Kvíz nelze bezpečně uložit jako rozehranou hru.");
+   question();
+  }catch(Exception e){home();toast("Připravený kvíz se nepodařilo spustit. Zůstal uložený.");}
  }
  void showGenerationError(Exception e){home();new AlertDialog.Builder(this).setTitle(OpenAiTransport.errorTitle(e))
   .setMessage(OpenAiTransport.errorMessage(e)+"\n\nHotové části a zadání zůstaly uložené.")
@@ -185,7 +213,8 @@ public class MainActivity extends Activity {
  JSONArray doubles(double[] a)throws JSONException{JSONArray x=new JSONArray();for(double v:a)x.put(v);return x;}
  JSONArray ints(int[] a){JSONArray x=new JSONArray();for(int v:a)x.put(v);return x;}
  JSONArray bools(boolean[] a){JSONArray x=new JSONArray();for(boolean v:a)x.put(v);return x;}
- void saveResume(){if(cfg==null||game==null||quiz.isEmpty())return;try{JSONObject o=new JSONObject();o.put("config",new JSONObject().put("roundId",cfg.roundId).put("title",cfg.title).put("date",cfg.date).put("note",cfg.note).put("photos",new JSONArray(cfg.photos)).put("diff",cfg.diff).put("count",cfg.count).put("bizarre",cfg.bizarre).put("bizarreEvery",cfg.bizarreEvery).put("strong",cfg.strong).put("strongEvery",cfg.strongEvery).put("sound",cfg.sound).put("personalized",cfg.personalized).put("cats",new JSONArray(cfg.cats)));JSONArray ps=new JSONArray();for(Player p:players)ps.put(new JSONObject().put("name",p.name).put("topic",p.topic).put("color",p.color));o.put("players",ps);JSONArray qs=new JSONArray();for(Question q:quiz)qs.put(q.json());o.put("questions",qs);o.put("state",new JSONObject().put("index",game.index).put("owner",game.owner).put("responder",game.responder).put("attempt",game.attempt).put("answered",game.answered).put("scores",doubles(game.scores)).put("correct",ints(game.correct)).put("wrong",ints(game.wrong)).put("steals",ints(game.steals)).put("blocked",bools(game.blocked)));prefs.edit().putString("resume",o.toString()).apply();}catch(Exception ignored){}}
+ void saveResume(){saveResume(false);}
+ boolean saveResume(boolean consumePrepared){if(cfg==null||game==null||quiz.isEmpty())return false;try{JSONObject o=new JSONObject();o.put("config",new JSONObject().put("roundId",cfg.roundId).put("title",cfg.title).put("date",cfg.date).put("note",cfg.note).put("photos",new JSONArray(cfg.photos)).put("diff",cfg.diff).put("count",cfg.count).put("bizarre",cfg.bizarre).put("bizarreEvery",cfg.bizarreEvery).put("strong",cfg.strong).put("strongEvery",cfg.strongEvery).put("sound",cfg.sound).put("personalized",cfg.personalized).put("cats",new JSONArray(cfg.cats)));JSONArray ps=new JSONArray();for(Player p:players)ps.put(new JSONObject().put("name",p.name).put("topic",p.topic).put("color",p.color));o.put("players",ps);JSONArray qs=new JSONArray();for(Question q:quiz)qs.put(q.json());o.put("questions",qs);o.put("state",new JSONObject().put("index",game.index).put("owner",game.owner).put("responder",game.responder).put("attempt",game.attempt).put("answered",game.answered).put("scores",doubles(game.scores)).put("correct",ints(game.correct)).put("wrong",ints(game.wrong)).put("steals",ints(game.steals)).put("blocked",bools(game.blocked)));if(consumePrepared)return prefs.edit().putString("resume",o.toString()).remove("ai_prepared").commit();prefs.edit().putString("resume",o.toString()).apply();return true;}catch(Exception ignored){return false;}}
  void resume(){gameFinished=false;try{JSONObject o=new JSONObject(prefs.getString("resume",""));JSONObject c=o.getJSONObject("config");cfg=new Config();cfg.roundId=c.optString("roundId");cfg.title=c.optString("title","Výlet");cfg.date=c.optString("date");cfg.note=c.optString("note");JSONArray ph=c.optJSONArray("photos");for(int i=0;ph!=null&&i<ph.length();i++)cfg.photos.add(ph.getString(i));cfg.diff=c.optString("diff","Vyvážená");cfg.count=c.optInt("count",40);cfg.bizarre=c.optBoolean("bizarre");cfg.bizarreEvery=c.optInt("bizarreEvery",5);cfg.strong=c.optBoolean("strong");cfg.strongEvery=c.optInt("strongEvery",3);cfg.sound=c.optBoolean("sound",true);cfg.personalized=c.optBoolean("personalized",false);cfg.cats.clear();JSONArray ca=c.optJSONArray("cats");for(int i=0;ca!=null&&i<ca.length();i++)cfg.cats.add(ca.getString(i));players.clear();JSONArray ps=o.getJSONArray("players");for(int i=0;i<ps.length();i++){JSONObject p=ps.getJSONObject(i);players.add(new Player(p.getString("name"),p.optString("topic"),p.optInt("color",BLUE)));}quiz.clear();JSONArray qs=o.getJSONArray("questions");for(int i=0;i<qs.length();i++){JSONObject x=qs.getJSONObject(i);JSONArray ar=x.getJSONArray("options");String[] opts=new String[4];for(int j=0;j<4;j++)opts[j]=ar.getString(j);Question q=new Question(x.getString("question"),opts,x.getInt("correct"),x.optString("explanation"),x.optBoolean("hard"));q.special=x.optString("special");q.metadata=x;q.sources=x.optJSONArray("sources");quiz.add(q);}JSONObject st=o.getJSONObject("state");game=new State(players.size());game.index=st.optInt("index");game.owner=st.optInt("owner");game.responder=st.optInt("responder");game.attempt=st.optInt("attempt");game.answered=st.optBoolean("answered");JSONArray a=st.getJSONArray("scores");for(int i=0;i<game.scores.length;i++)game.scores[i]=a.optDouble(i);a=st.getJSONArray("correct");for(int i=0;i<game.correct.length;i++)game.correct[i]=a.optInt(i);a=st.getJSONArray("wrong");for(int i=0;i<game.wrong.length;i++)game.wrong[i]=a.optInt(i);a=st.getJSONArray("steals");for(int i=0;i<game.steals.length;i++)game.steals[i]=a.optInt(i);a=st.getJSONArray("blocked");for(int i=0;i<4;i++)game.blocked[i]=a.optBoolean(i);undo.clear();redo.clear();question();}catch(Exception e){prefs.edit().remove("resume").apply();toast("Rozehranou hru se nepodařilo obnovit");home();}}
 
  String winnerNames(){if(game==null||players.isEmpty())return "";double best=-Double.MAX_VALUE;for(double s:game.scores)best=Math.max(best,s);ArrayList<String> w=new ArrayList<>();for(int i=0;i<players.size();i++)if(Math.abs(game.scores[i]-best)<.001)w.add(players.get(i).name);return String.join(" a ",w);}
