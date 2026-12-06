@@ -76,28 +76,28 @@ public class OnlineRoundTest {
 
     private static void run(JSONObject r,Network n)throws Exception {OnlineRound.generate(r,n,()->{},s->{});}
 
-    @Test public void firstThreeThenFiveOnlyOnDemand()throws Exception{
+    @Test public void openAiUsesOneAuthorAndOneReviewPerTenQuestions()throws Exception{
         JSONObject r=round(30,true);Network n=new Network();
-        run(r,n);assertEquals(3,OnlineRound.playable(r).length());assertEquals(1,n.drafts);assertEquals(1,n.reviews);
+        run(r,n);assertEquals(10,OnlineRound.playable(r).length());assertEquals(1,n.drafts);assertEquals(1,n.reviews);
         while(OnlineRound.playable(r).length()<30) run(r,n);
-        assertEquals(Arrays.asList(3,5,5,5,5,5,2),n.batches);
+        assertEquals(Arrays.asList(10,10,10),n.batches);
         for(int i=0;i<30;i++){
             JSONObject q=OnlineRound.playable(r).getJSONObject(i);assertEquals("Téma "+(i+1),q.getString("requested_topic"));
             assertEquals(i%2==1,q.getBoolean("hard"));assertEquals("Soukromé jméno",q.getString("assigned_player"));
             assertEquals(1,q.getJSONArray("sources").length());
-        }assertEquals(14,n.tokens.size());
+        }assertEquals(6,n.tokens.size());
     }
     @Test public void interruptionDuringReviewRetainsAuthoredBatch()throws Exception{
         JSONObject r=round(10,true);Network n=new Network();n.disconnectReview=true;
         assertThrows(SocketTimeoutException.class,()->run(r,n));
         JSONObject restored=new JSONObject(r.toString());run(restored,n);
         assertEquals(1,n.drafts);assertEquals(1,n.batches.size());assertEquals(2,n.tokens.size());
-        assertEquals(3,OnlineRound.playable(restored).length());
+        assertEquals(10,OnlineRound.playable(restored).length());
     }
     @Test public void rejectedMiddleSlotDoesNotRegenerateNeighbors()throws Exception{
         JSONObject r=round(10,true);Network n=new Network();n.badSlotOnce=2;
-        run(r,n);assertEquals(2,r.getJSONArray("ready").length());assertEquals(1,OnlineRound.playable(r).length());
-        run(r,n);assertEquals(Arrays.asList(3,1),n.batches);assertEquals(3,OnlineRound.playable(r).length());
+        run(r,n);assertEquals(9,r.getJSONArray("ready").length());assertEquals(1,OnlineRound.playable(r).length());
+        run(r,n);assertEquals(Arrays.asList(10,1),n.batches);assertEquals(10,OnlineRound.playable(r).length());
     }
     @Test public void freeLimitSwitchesOnceAndKeepsSameKey()throws Exception{
         JSONObject r=round(10,false);Network n=new Network();n.freeLimit=true;
