@@ -46,6 +46,22 @@ final class OnlineRound {
                 .put("ready",new JSONArray()).put("provider",direct ? "openai" : "appdeploy");
     }
 
+    // Keep an already returned legacy result or a paid response ID; never start another free request.
+    static boolean useDirectEngine(JSONObject round) throws JSONException {
+        JSONObject batch=round.optJSONObject("batch");
+        if("appdeploy".equals(round.optString("provider"))) {
+            if(batch!=null && batch.has("server_result")) return false;
+            round.put("provider","openai");
+            round.remove("batch"); round.remove("batch_end");
+            round.put("engine",2);
+            return true;
+        }
+        if(round.optInt("engine")!=2 && batch==null && !round.has("parallel")) {
+            round.put("engine",2);return true;
+        }
+        return false;
+    }
+
     static JSONArray playable(JSONObject round) throws JSONException {
         JSONArray ready=round.getJSONArray("ready"), result=new JSONArray();
         for (int slot=1; slot<=round.getJSONArray("plan").length(); slot++) {
@@ -78,6 +94,26 @@ final class OnlineRound {
         String id=round.getString("id")+"_"+end+"_"+round.optInt("attempt");
         JSONObject child=new JSONObject().put("request_id",id).put("short_batch",true).put("original",slots).put("plan",relative)
                 .put("as_of",round.getJSONObject("context").optString("date")).put("context",new JSONObject().put("format",RULES));
+        if(round.optInt("engine")==2) {
+            child.put("engine",2);
+            // Same paid author and reviewer calls; verify a small reserve in those same calls.
+            // Reserve pool is only for the initial full batch, not for individual repairs.
+            if(slots.length()>=5 && "openai".equals(round.optString("provider"))) {
+                java.util.LinkedHashMap<String,Integer> counts=new java.util.LinkedHashMap<>();
+                java.util.LinkedHashMap<String,Integer> exemplar=new java.util.LinkedHashMap<>();
+                for(int i=0;i<relative.length();i++){
+                    String key=reserveKey(relative.getJSONObject(i));
+                    counts.put(key,counts.getOrDefault(key,0)+1);
+                    exemplar.putIfAbsent(key,i+1);
+                }
+                java.util.ArrayList<String> groups=new java.util.ArrayList<>(counts.keySet());
+                groups.sort((a,b)->Integer.compare(counts.get(b),counts.get(a)));
+                JSONArray alternatives=new JSONArray();
+                int spare=slots.length()>=9?3:2;
+                for(int i=0;i<spare;i++)alternatives.put(exemplar.get(groups.get(i%groups.size())));
+                child.put("alternatives",alternatives);
+            }
+        }
         round.put("batch",child);
         return child;
     }
@@ -123,7 +159,9 @@ final class OnlineRound {
                 JSONObject req=review(batch,questions);
                 if(req!=null) {
                     JSONObject check=phase(batch,"review",req,net,save);
-                    accept(round,batch,questions,check.getJSONArray("reviews"));
+                    JSONArray votes=check.getJSONArray("reviews");
+                    accept(round,batch,questions,votes);
+                    acceptAlternatives(round,batch,questions,votes);
                 }
             } else {
                 accept(round,batch,result.getJSONArray("questions"),null);
@@ -143,7 +181,7 @@ final class OnlineRound {
     private static JSONObject phase(JSONObject job,String name,JSONObject body,Network net,QuizGeneration.Checkpoint save) throws Exception {
         if (job.has(name+"_output")) return job.getJSONObject(name+"_output");
         JSONObject call=job.optJSONObject(name);
-        if (call==null) { call=new JSONObject().put("call_token",job.getString("request_id")+"_"+name);job.put(name,call);save.save(); }
+        if (call==null) { call=callJournal(job,job.getString("request_id")+"_"+name);job.put(name,call);save.save(); }
         JSONObject raw=net.paidWithCheckpoint(call,body,save);
         try {
             JSONObject decoded=QuizGeneration.decode(raw);
@@ -151,34 +189,77 @@ final class OnlineRound {
         } catch (QuizGeneration.QualityException | JSONException bad) {
             // The stored response is terminal. A new attempt replaces only the failed phase.
             int n=job.optInt(name+"_attempt")+1;job.put(name+"_attempt",n);
-            job.put(name,new JSONObject().put("call_token",job.getString("request_id")+"_"+name+"_"+n));
+            job.put(name,callJournal(job,job.getString("request_id")+"_"+name+"_"+n));
             save.save();throw bad;
+        }
+    }
+
+    private static JSONObject callJournal(JSONObject job,String token) throws JSONException {
+        JSONObject call=new JSONObject().put("call_token",token);
+        if(job.optInt("engine")==2)call.put("interactive",true);
+        return call;
+    }
+
+    private static String reserveKey(JSONObject slot) {
+        return slot.optString("requested_topic")+"\u001f"+slot.optBoolean("hard")+"\u001f"+slot.optString("mode");
+    }
+
+    private static int candidatePlanIndex(JSONObject job,int slot) throws JSONException {
+        int n=job.getJSONArray("plan").length();
+        if(slot<1) return -1;
+        if(slot<=n) return slot-1;
+        JSONArray extra=job.optJSONArray("alternatives");
+        return extra!=null && slot-n<=extra.length()?extra.getInt(slot-n-1)-1:-1;
+    }
+
+    private static void acceptAlternatives(JSONObject round,JSONObject job,JSONArray questions,JSONArray votes) throws JSONException {
+        JSONArray extra=job.optJSONArray("alternatives");
+        if(extra==null)return;
+        JSONArray originals=job.getJSONArray("original"), ready=round.getJSONArray("ready"), refs=job.getJSONArray("references");
+        for(int i=0;i<extra.length();i++){
+            int candidate=originals.length()+i+1, exemplar=extra.getInt(i)-1;
+            JSONObject q=unique(questions,candidate), vote=unique(votes,candidate);
+            if(q==null||vote==null)continue;
+            String group=reserveKey(originals.getJSONObject(exemplar));
+            for(int j=0;j<originals.length();j++){
+                JSONObject target=originals.getJSONObject(j);
+                if(!group.equals(reserveKey(target))||QuizGeneration.findSlot(ready,target.getInt("slot"))!=null)continue;
+                JSONArray r=new JSONArray();
+                if(refs.optJSONObject(exemplar)!=null) r.put(refs.getJSONObject(exemplar));
+                JSONObject temp=new JSONObject().put("original",new JSONArray().put(target)).put("references",r);
+                accept(round,temp,new JSONArray().put(new JSONObject(q.toString()).put("slot",1)),
+                    new JSONArray().put(new JSONObject(vote.toString()).put("slot",1)));
+                break;
+            }
         }
     }
 
     static JSONObject author(JSONObject job) throws JSONException {
         JSONArray plan=job.getJSONArray("plan"), refs=job.getJSONArray("references"), spec=new JSONArray();
-        for(int i=0;i<plan.length();i++) {
-            JSONObject s=plan.getJSONObject(i);
-            spec.put(new JSONObject().put("slot",i+1).put("topic",s.getString("requested_topic")).put("hard",s.getBoolean("hard"))
-                    .put("sources",articles(refs,i)));
+        int total=plan.length()+(job.optJSONArray("alternatives")==null?0:job.getJSONArray("alternatives").length());
+        for(int i=1;i<=total;i++) {
+            int p=candidatePlanIndex(job,i);
+            JSONObject s=plan.getJSONObject(p);
+            spec.put(new JSONObject().put("slot",i).put("topic",s.getString("requested_topic")).put("hard",s.getBoolean("hard"))
+                    .put("sources",articles(refs,p)));
         }
         JSONObject fields=new JSONObject().put("slot",QuizGeneration.type("integer")).put("question",QuizGeneration.type("string"))
                 .put("options",QuizGeneration.array(QuizGeneration.type("string"),4,4)).put("correct",QuizGeneration.type("integer"))
                 .put("source",QuizGeneration.type("integer")).put("evidence",QuizGeneration.type("string"));
-        return request("trip_write","questions",fields,plan.length(),AUTHOR,
+        return request("trip_write","questions",fields,total,AUTHOR+" Každá položka musí ověřovat jiný fakt.",
                 new JSONObject().put("slots",spec).put("used",job.getJSONObject("context").getJSONArray("used"))
-                        .put("variation",job.getString("request_id")),220+220*plan.length());
+                        .put("variation",job.getString("request_id")),220+220*total);
     }
 
     static JSONObject review(JSONObject job,JSONArray questions) throws JSONException {
         JSONArray rows=new JSONArray(), plan=job.getJSONArray("plan"), refs=job.getJSONArray("references");
         for(int i=0;i<questions.length();i++) {
             JSONObject q=questions.getJSONObject(i);int slot=q.optInt("slot");
-            if(slot<1 || slot>plan.length()) continue;
-            JSONObject item=new JSONObject().put("slot",slot).put("topic",plan.getJSONObject(slot-1).getString("requested_topic"))
+            int p=candidatePlanIndex(job,slot);
+            if(p<0) continue;
+            JSONObject item=new JSONObject().put("slot",slot).put("topic",plan.getJSONObject(p).getString("requested_topic"))
                     .put("question",q.getString("question")).put("options",q.getJSONArray("options"));
-            JSONObject src=articles(refs,slot-1).optJSONObject(q.optInt("source",-1));
+            JSONObject src=articles(refs,p).optJSONObject(q.optInt("source",-1));
             if(src!=null) item.put("article",src.getString("extract"));
             rows.put(item);
         }
