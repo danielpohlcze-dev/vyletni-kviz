@@ -28,6 +28,13 @@ public class MainActivity27 extends MainActivity {
     }
 
     @Override void generate(Button b) {
+        if(prefs.contains("ai_prepared")){
+            new AlertDialog.Builder(this).setTitle("Už máte připravený kvíz")
+                .setMessage("Původní kvíz zůstane uložený, dokud nebude nový kompletně hotový.")
+                .setPositiveButton("Připravit nový",(d,w)->chooseOnlineGeneration()).setNegativeButton("Zrušit",null).show();
+        }else chooseOnlineGeneration();
+    }
+    void chooseOnlineGeneration(){
         if (prefs.contains("ai_pending")) {
             new AlertDialog.Builder(this)
                     .setTitle("Máte rozpracovaný výletní kvíz")
@@ -207,10 +214,7 @@ public class MainActivity27 extends MainActivity {
             if (isDestroyed()) return;
             generationRunning = false;
             try {
-                parse(complete);
-                cfg.personalized = true;
-                prefs.edit().remove("ai_pending").apply();
-                start();
+                storePrepared(complete,generationContext(),null);
             } catch (Exception e) {
                 showProviderError(e);
             }
