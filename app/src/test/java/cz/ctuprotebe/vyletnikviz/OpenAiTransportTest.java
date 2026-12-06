@@ -65,6 +65,32 @@ public class OpenAiTransportTest {
         assertEquals(1,calls.stream().filter("POST"::equals).count());
         assertEquals(4,calls.stream().filter("GET"::equals).count());
     }
+    @Test public void pollingRecoversAfterFourFailuresWithoutDuplicatingPaidPost() throws Exception {
+        JSONObject journal=QuizGenerationTest.journal(1);
+        List<String> calls=new ArrayList<>();
+        int[] gets={0};
+        OpenAiTransport t=new OpenAiTransport("fake-test-key",journal,()->{}){
+            @Override JSONObject http(String method,String url,JSONObject body)throws Exception{
+                calls.add(method);
+                if("POST".equals(method))return new JSONObject().put("id","resp_saved").put("status","queued");
+                assertTrue(url.contains("resp_saved"));
+                switch(gets[0]++){
+                    case 0: throw new UnknownHostException();
+                    case 1: throw new ConnectException();
+                    case 2: throw new SocketTimeoutException();
+                    case 3: throw new ApiException(503,"temporary");
+                    case 4: throw new ApiException(429,"rate_limit_exceeded","temporary");
+                    default:return QuizGenerationTest.response("questions",new JSONArray().put(QuizGenerationTest.question(1)));
+                }
+            }
+            @Override void waitForPoll(long millis){}
+        };
+        t.call(body());
+        assertEquals(1,calls.stream().filter("POST"::equals).count());
+        assertEquals(6,calls.stream().filter("GET"::equals).count());
+        assertFalse(OpenAiTransport.retryable("GET",new OpenAiTransport.ApiException(429,"insufficient_quota","quota")));
+        assertFalse(OpenAiTransport.retryable("POST",new SocketTimeoutException()));
+    }
     @Test public void authFailureIsNotRetriedOrTreatedAsBadQuiz() throws Exception {
         final int[] calls={0};OpenAiTransport t=new OpenAiTransport("fake-test-key",new JSONObject(),()->{}){
             @Override JSONObject http(String m,String u,JSONObject b)throws Exception{calls[0]++;throw new ApiException(401,statusMessage(401));}
