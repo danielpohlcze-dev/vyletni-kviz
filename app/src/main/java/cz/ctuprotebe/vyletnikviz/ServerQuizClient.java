@@ -89,7 +89,7 @@ final class ServerQuizClient {
 
         Exception last = null;
         boolean shortBatch=journal.optBoolean("short_batch");
-        long deadline=System.nanoTime()+22_000_000_000L;
+        long deadline=System.nanoTime()+10_000_000_000L;
         int retries=shortBatch?4:RETRY_DELAYS_MS.length;
         for (int attempt = 0; attempt <= retries; attempt++) {
             checkPaused();
