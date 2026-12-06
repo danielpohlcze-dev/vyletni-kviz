@@ -99,6 +99,15 @@ public class OnlineRoundTest {
         run(r,n);assertEquals(9,r.getJSONArray("ready").length());assertEquals(1,OnlineRound.playable(r).length());
         run(r,n);assertEquals(Arrays.asList(10,1),n.batches);assertEquals(10,OnlineRound.playable(r).length());
     }
+    @Test public void missingFirstQuestionDoesNotDiscardTheOtherNine()throws Exception{
+        JSONObject r=round(10,true);Network n=new Network();n.badSlotOnce=1;
+        run(r,n);assertEquals(9,r.getJSONArray("ready").length());assertEquals(0,OnlineRound.playable(r).length());
+        JSONObject saved=new JSONObject(r.toString());
+        run(saved,n);assertEquals(Arrays.asList(10,1),n.batches);
+        JSONArray result=OnlineRound.playable(saved);
+        assertEquals(10,result.length());
+        for(int i=1;i<10;i++)assertTrue(result.getJSONObject(i).similar(r.getJSONArray("ready").getJSONObject(i-1)));
+    }
     @Test public void freeLimitSwitchesOnceAndKeepsSameKey()throws Exception{
         JSONObject r=round(10,false);Network n=new Network();n.freeLimit=true;
         run(r,n);run(r,n);assertEquals(1,n.freeCalls);assertEquals(2,n.drafts);assertEquals("openai",r.getString("provider"));
