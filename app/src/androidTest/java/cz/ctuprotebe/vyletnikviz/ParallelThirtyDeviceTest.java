@@ -45,6 +45,7 @@ public class ParallelThirtyDeviceTest {
                         JSONObject lane=OnlineRound.create(id+"_p"+start,local,context,new JSONArray(),true);
                         lane.put("batch_end",local.length()).put("batch",new JSONObject()
                             .put("request_id",id+"_p"+start+"_cached").put("original",local).put("plan",local).put("references",new JSONArray())
+                            .put("context",new JSONObject().put("used",new JSONArray()))
                             .put("author_output",new JSONObject().put("questions",questions))
                             .put("review_output",new JSONObject().put("reviews",reviews)));
                         lanes.put(new JSONObject().put("mapping",mapping).put("round",lane));
