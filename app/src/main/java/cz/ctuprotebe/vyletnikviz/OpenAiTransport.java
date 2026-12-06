@@ -16,6 +16,8 @@ class OpenAiTransport implements QuizGeneration.Transport {
     private final JSONObject journal;
     private final QuizGeneration.Checkpoint checkpoint;
     private final QuizGeneration.Progress progress;
+    private long waitDeadlineNanos;
+    static final long INTERACTIVE_MS=38000;
     volatile boolean paused;
     private volatile HttpURLConnection active;
 
@@ -45,6 +47,7 @@ class OpenAiTransport implements QuizGeneration.Transport {
 
     @Override public JSONObject call(JSONObject body) throws Exception {
         checkPaused();
+        if(journal.optBoolean("interactive")) waitDeadlineNanos=System.nanoTime()+INTERACTIVE_MS*1_000_000L;
         JSONObject cached = journal.optJSONObject("pending_result");
         if (cached != null) return cached;
         String phase = body.getJSONObject("text").getJSONObject("format").getString("name");
@@ -73,6 +76,7 @@ class OpenAiTransport implements QuizGeneration.Transport {
                     + " • " + (seconds / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", seconds % 60)
                     + " • Stav potvrzen serverem");
             if (++polls > 180) throw new SocketTimeoutException("Příprava stále běží. Můžete se k ní později vrátit.");
+            checkDeadline();
             waitForPoll(polls < 4 ? 1000 : 2500);
             response = retrieve(pending.getString("id"));
         }
@@ -101,12 +105,14 @@ class OpenAiTransport implements QuizGeneration.Transport {
 
     JSONObject httpWithConnectionRetry(String method, String url, JSONObject body, String retryProgress) throws Exception {
         for (int attempt = 0; ; attempt++) {
+            checkDeadline();
             try { return http(method, url, body); }
             catch (IOException e) {
                 if (!retryable(method,e)) throw e;
                 if (attempt >= CONNECTION_RETRY_DELAYS_MS.length) throw e;
                 progress.show(retryProgress + " • pokus " + (attempt + 2) + "/" +
                         (CONNECTION_RETRY_DELAYS_MS.length + 1));
+                if(waitDeadlineNanos!=0 && attempt>=2)throw e;
                 waitForPoll(CONNECTION_RETRY_DELAYS_MS[attempt]);
             }
         }
@@ -124,7 +130,15 @@ class OpenAiTransport implements QuizGeneration.Transport {
     }
 
     void waitForPoll(long millis) throws InterruptedException, InterruptedIOException {
-        checkPaused(); Thread.sleep(millis); checkPaused();
+        checkPaused();
+        Thread.sleep(waitDeadlineNanos==0?millis:Math.min(millis,checkDeadline()));
+        checkPaused();checkDeadline();
+    }
+    private int checkDeadline() throws SocketTimeoutException {
+        if(waitDeadlineNanos==0)return 60000;
+        long remaining=(waitDeadlineNanos-System.nanoTime())/1_000_000L;
+        if(remaining<=0)throw new SocketTimeoutException("Příprava je uložená a může dál běžet na serveru.");
+        return (int)remaining;
     }
     private void checkPaused() throws InterruptedIOException {
         if (paused || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Příprava byla pozastavena.");
@@ -135,7 +149,9 @@ class OpenAiTransport implements QuizGeneration.Transport {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         active = c;
         try {
-            c.setConnectTimeout(15000); c.setReadTimeout(60000);
+            int left=checkDeadline();
+            c.setConnectTimeout(waitDeadlineNanos==0?15000:Math.max(1,Math.min(5000,left/3)));
+            c.setReadTimeout(waitDeadlineNanos==0?60000:Math.max(1,left-Math.min(5000,left/3)));
             c.setInstanceFollowRedirects(false);
             c.setRequestMethod(method);
             c.setRequestProperty("Authorization", "Bearer " + apiKey);
