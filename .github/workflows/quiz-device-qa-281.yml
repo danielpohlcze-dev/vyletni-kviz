@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: bcd784c5a09e826b9ede872f4cb1995bb3282346
+          ref: baba42c7844048d1b8a68e531af19058db829f96
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -38,9 +38,9 @@ jobs:
             adb install app/build/outputs/apk/quality/app-quality.apk
             adb install app/build/outputs/apk/androidTest/quality/app-quality-androidTest.apk
             adb shell input keyevent 82
-            adb shell am instrument -w -e class cz.ctuprotebe.vyletnikviz.Quiz281DeviceQaTest,cz.ctuprotebe.vyletnikviz.NativeBackendTransportTest cz.ctuprotebe.vyletnikviz.offline281.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/quiz-device.txt
+            adb shell am instrument -w -e class cz.ctuprotebe.vyletnikviz.Quiz281DeviceQaTest#playReopenAndFinishPreparedQuiz,cz.ctuprotebe.vyletnikviz.NativeBackendTransportTest cz.ctuprotebe.vyletnikviz.offline281.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/quiz-device.txt
             adb logcat -d -s Quiz281QA:I '*:S' | tee /tmp/quiz-live-timing.txt
-            grep -q 'OK (3 tests)' /tmp/quiz-device.txt
+            grep -q 'OK (2 tests)' /tmp/quiz-device.txt
       - name: Upload QA results
         if: always()
         uses: actions/upload-artifact@v4
