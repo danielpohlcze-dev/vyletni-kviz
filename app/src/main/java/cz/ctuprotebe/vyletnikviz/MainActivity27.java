@@ -434,9 +434,7 @@ public class MainActivity27 extends MainActivity {
         key.setSaveEnabled(false);
         key.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         root.addView(key);
-        android.widget.CheckBox direct = check("Použít můj klíč OpenAI jako první", prefs.getBoolean("direct_first", true));
-        root.addView(direct);
-        root.addView(tv("Při vypnuté volbě začne bezplatný AppDeploy. Při jeho limitu přejde hra na váš uložený klíč. Klíč se ukládá šifrovaně v telefonu a posílá se pouze OpenAI.", 15, false));
+        root.addView(tv("Kvíz tvoří a ověřuje otázky přímo přes OpenAI API. Používá váš API kredit. Klíč je šifrovaný a posílá se pouze OpenAI.", 15, false));
         Button save = btn("Uložit připojení");
         save.setOnClickListener(v -> {
             String value = key.getText().toString().trim();
@@ -445,7 +443,6 @@ public class MainActivity27 extends MainActivity {
             }
             try {
                 if (!value.isEmpty()) setSecret(value);
-                prefs.edit().putBoolean("direct_first", direct.isChecked()).apply();
                 key.setText(""); toast("Připojení uloženo"); connection();
             } catch (Exception e) { toast("Klíč se nepodařilo bezpečně uložit."); }
         });
