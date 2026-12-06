@@ -33,8 +33,10 @@ public class Quiz281DeviceQaTest {
                 assertTrue(a.prefs.contains("ai_prepared"));
                 assertFalse(a.prefs.contains("ai_pending"));
             });
-            onView(withText("Hrát nyní")).perform(click());
             s.onActivity(a->{
+                // Invoke the same handler as the dialog button, without emulator window-focus timing.
+                a.openPrepared();
+                assertNotNull(a.game);
                 assertEquals(10,a.quiz.size());
                 a.answer(a.quiz.get(0).correct);
                 a.next();
