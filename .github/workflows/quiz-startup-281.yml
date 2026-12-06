@@ -37,12 +37,13 @@ jobs:
             adb shell svc wifi disable
             adb shell svc data disable
             adb logcat -c
-            adb shell am start -W -n cz.ctuprotebe.vyletnikviz.offline281/cz.ctuprotebe.vyletnikviz.MainActivity | tee /tmp/quiz-launch
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p cz.ctuprotebe.vyletnikviz.offline281 | tee /tmp/quiz-launch
             grep -q 'Status: ok' /tmp/quiz-launch
+            grep -q 'MainActivity27' /tmp/quiz-launch
             adb shell pidof cz.ctuprotebe.vyletnikviz.offline281
             adb shell dumpsys activity activities | grep -E 'ResumedActivity.*cz.ctuprotebe.vyletnikviz.offline281'
             adb shell am force-stop cz.ctuprotebe.vyletnikviz.offline281
-            adb shell am start -W -n cz.ctuprotebe.vyletnikviz.offline281/cz.ctuprotebe.vyletnikviz.MainActivity | tee /tmp/quiz-relaunch
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p cz.ctuprotebe.vyletnikviz.offline281 | tee /tmp/quiz-relaunch
             grep -q 'Status: ok' /tmp/quiz-relaunch
             adb shell pidof cz.ctuprotebe.vyletnikviz.offline281
             adb logcat -d -b crash > /tmp/quiz-crash.log
