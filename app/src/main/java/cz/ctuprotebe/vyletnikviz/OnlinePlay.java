@@ -126,7 +126,9 @@ final class OnlinePlay {
         a.base(); a.title(first?"PŘIPRAVUJI CELÝ KVÍZ":"CHYSTÁM DALŠÍ OTÁZKY",a.cfg.title+" • "+a.cfg.count+" otázek");
         if(first){
             int done=0;try{done=read(active).getJSONArray("ready").length();}catch(Exception ignored){}
-            a.root.addView(a.tv("Ověřeno a uloženo: "+done+"/"+a.cfg.count+". Hra začne, až budou hotové všechny otázky.",18,true));
+            String count="Ověřeno a uloženo: "+done+"/"+a.cfg.count+".";
+            if(a.cfg.count-done==1)count+=" Doplňuji poslední otázku.";
+            a.root.addView(a.tv(count+" Hra začne, až budou hotové všechny otázky.",18,true));
         }
         progress=a.tv(first?"Připravuji další dávku otázek…":"Čekám na ověření dalších odpovědí…",18,true);
         a.root.addView(progress);
@@ -195,7 +197,8 @@ final class OnlinePlay {
 
     private void deliver(JSONObject round) throws Exception {
         JSONArray qs=OnlineRound.playable(round);
-        if(qs.length()==0) throw new IOException("Server zatím nevrátil ověřenou otázku.");
+        if(qs.length()==0 && (!first || round.getJSONArray("ready").length()==0))
+            throw new IOException("Server zatím nevrátil ověřenou otázku.");
         Set<String> seen=new LinkedHashSet<>();
         JSONArray old=new JSONArray(a.prefs.getString("online_recent","[]"));
         for(int i=0;i<old.length();i++)seen.add(old.getString(i));
