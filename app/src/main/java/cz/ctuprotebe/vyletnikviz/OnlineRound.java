@@ -101,11 +101,10 @@ final class OnlineRound {
             if (!paid) {
                 try { status.show("Připravuji krátké otázky přes AppDeploy…"); result=net.free(batch); }
                 catch (Exception e) {
-                    boolean capacity=e instanceof ServerQuizClient.ServerException &&
-                            (((ServerQuizClient.ServerException)e).status==429 || MainActivity27.isAppDeployCreditLimit(e));
-                    if (!capacity || !net.hasKey()) throw e;
+                    if (!canSwitchFromAppDeploy(e)) throw e;
+                    if (!net.hasKey()) throw new MainActivity27.BackupProviderMissingException();
                     round.put("provider","openai"); paid=true; save.save();
-                    status.show("AppDeploy ohlásil limit. Pokračuji přes uložený klíč OpenAI.");
+                    status.show("Přepínám na OpenAI…");
                 }
             }
             if (paid) {
@@ -186,6 +185,14 @@ final class OnlineRound {
                 .put("reasoning",new JSONObject().put("effort","none")).put("background",true).put("store",true)
                 .put("max_output_tokens",budget).put("text",new JSONObject().put("format",
                         new JSONObject().put("type","json_schema").put("name",name).put("strict",true).put("schema",schema)));
+    }
+
+    private static boolean canSwitchFromAppDeploy(Exception error) {
+        if(error instanceof ServerQuizClient.ProcessingException || error instanceof java.net.SocketTimeoutException
+                || error instanceof java.net.UnknownHostException || error instanceof java.net.ConnectException) return true;
+        if(!(error instanceof ServerQuizClient.ServerException))return false;
+        int code=((ServerQuizClient.ServerException)error).status;
+        return code==429 || (code>=500 && code<=599) || MainActivity27.isAppDeployCreditLimit(error);
     }
 
     static JSONArray articles(JSONArray refs,int i) {
