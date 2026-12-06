@@ -208,6 +208,22 @@ final class OnlineRound {
         return v.length()>=min && v.length()<=max && v.indexOf('\n')<0 && v.indexOf('\r')<0 && v.trim().split("\\s+").length<=words;
     }
 
+    static String shortFreeExplanation(String checked,String answer) {
+        if(shortText(checked,8,84,16)) return checked;
+        // Only lift a complete sentence or independent clause. Preserve the complete checked explanation on demand.
+        java.util.regex.Matcher boundaries=java.util.regex.Pattern.compile("[;.!?](?=\\s)").matcher(checked);
+        while(boundaries.find()){
+            String part=checked.substring(0,boundaries.start()).trim();
+            String last=part.substring(part.lastIndexOf(' ')+1);
+            if(last.matches("(?i)([IVXLCDM]+|např|tzv|sv|st|č|tj|aj|Dr|prof|př|n|l|[A-ZÁ-Ž])") ||
+                    part.split("\\s+").length<4) continue;
+            String sentence=part+(checked.charAt(boundaries.start())=='?'?"?":".");
+            if(shortText(sentence,12,84,16))return sentence;
+            break;
+        }
+        return "Správná odpověď je "+answer+(answer.matches(".*[.!?]$")?"":".");
+    }
+
     static void accept(JSONObject round,JSONObject job,JSONArray questions,JSONArray reviews) throws JSONException {
         JSONArray ready=round.getJSONArray("ready"), slots=job.getJSONArray("original"), refs=job.getJSONArray("references");
         Set<String> seen=new HashSet<>();
@@ -219,8 +235,10 @@ final class OnlineRound {
             if(q==null || QuizGeneration.findSlot(ready,slot.getInt("slot"))!=null) continue;
             int answer=q.optInt("correct",-1);
             JSONObject vote=reviews==null?null:unique(reviews,i+1);
-            String title=q.optString("question").trim(), why=reviews==null?q.optString("explanation").trim():vote==null?"":vote.optString("why").trim();
+            String title=q.optString("question").trim(), full=reviews==null?q.optString("explanation").trim():vote==null?"":vote.optString("why").trim();
             JSONArray opts=q.optJSONArray("options"), sources=new JSONArray();
+            String why=reviews==null && opts!=null && answer>=0 && answer<opts.length() && full.length()>=8
+                    ? shortFreeExplanation(full,opts.optString(answer).trim()) : full;
             if(answer<0 || answer>3 || !(q.opt("correct") instanceof Number) || q.optDouble("correct")!=answer
                     || !shortText(title,8,74,14) || !title.endsWith("?") || title.indexOf('?')!=title.length()-1 ||
                     !shortText(why,8,84,16) || opts==null || opts.length()!=4) continue;
@@ -240,8 +258,10 @@ final class OnlineRound {
                 } else if(index!=-1 || !quote.isEmpty()) continue;
             }
             if(!seen.add(ServerQuizClient.normalize(title))) continue;
-            ready.put(new JSONObject(slot.toString()).put("question",title).put("options",opts).put("correct",answer)
-                    .put("explanation",why).put("sources",sources));
+            JSONObject accepted=new JSONObject(slot.toString()).put("question",title).put("options",opts).put("correct",answer)
+                    .put("explanation",why).put("sources",sources);
+            if(!full.equals(why)) accepted.put("detail",full);
+            ready.put(accepted);
         }
     }
 }

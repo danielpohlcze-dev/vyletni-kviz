@@ -121,4 +121,10 @@ public class OnlineRoundTest {
         assertThrows(QuizGeneration.QualityException.class,()->run(r,n));assertEquals(2,r.getJSONArray("ready").length());
         assertEquals(0,OnlineRound.playable(r).length());assertEquals(Arrays.asList(3,1),n.batches);
     }
+    @Test public void checkedLongFreeAnswerUsesCompleteClauseOrShortAnswer(){
+        String whale="Plejtvák obrovský je největším žijícím savcem i živočichem na světě; žralok obrovský je sice velký, ale patří mezi paryby.";
+        assertEquals("Plejtvák obrovský je největším žijícím savcem i živočichem na světě.",OnlineRound.shortFreeExplanation(whale,"Plejtvák obrovský"));
+        String king="Vratislav II. získal v roce 1085 jako první český panovník královský titul, i když byl pouze nedědičný.";
+        assertEquals("Správná odpověď je Vratislav II.",OnlineRound.shortFreeExplanation(king,"Vratislav II."));
+    }
 }
