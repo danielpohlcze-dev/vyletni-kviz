@@ -236,7 +236,8 @@ final class OnlinePlay {
     }
 
     private void showError(Exception e) {
-        String message=e instanceof MainActivity27.BackupProviderMissingException ? "V Připojení k AI nastav klíč OpenAI. Pak můžeš navázat."\n                : e instanceof OpenAiTransport.ApiException ? e.getMessage()
+        String message=e instanceof MainActivity27.BackupProviderMissingException ? "V Připojení k AI nastav klíč OpenAI. Pak můžeš navázat."
+                : e instanceof OpenAiTransport.ApiException ? e.getMessage()
                 : e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException ?
                 "Nepodařilo se spojit s AI serverem ani po opakovaných pokusech. Wi-Fi může fungovat normálně. Hotové otázky zůstávají uložené; pokračování naváže na rozpracovanou úlohu."
                 : e instanceof java.net.SocketTimeoutException ? "AI server nestihl odpovědět. Hotové otázky zůstávají uložené; pokračování naváže na uloženou přípravu."
