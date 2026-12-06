@@ -11,7 +11,7 @@ class OpenAiTransport implements QuizGeneration.Transport {
     // A phone can briefly lose DNS while switching towers, Wi-Fi access points or power modes.
     // UnknownHost / ConnectException happen before an HTTP response, so retrying them is safe.
     // SocketTimeoutException is intentionally excluded because a POST may already be accepted.
-    static final long[] CONNECTION_RETRY_DELAYS_MS = {600, 900, 1400};
+    static final long[] CONNECTION_RETRY_DELAYS_MS = {1000, 2500, 5000, 10000, 20000, 30000};
     private final String apiKey;
     private final JSONObject journal;
     private final QuizGeneration.Checkpoint checkpoint;
@@ -72,8 +72,8 @@ class OpenAiTransport implements QuizGeneration.Transport {
             progress.show(("queued".equals(response.optString("status")) ? "Čekám na uvolnění AI" : "AI právě pracuje")
                     + " • " + (seconds / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", seconds % 60)
                     + " • Stav potvrzen serverem");
-            if (++polls > 45) throw new SocketTimeoutException("Příprava stále běží. Můžete se k ní později vrátit.");
-            waitForPoll(polls < 4 ? 850 : 1800);
+            if (++polls > 180) throw new SocketTimeoutException("Příprava stále běží. Můžete se k ní později vrátit.");
+            waitForPoll(polls < 4 ? 1000 : 2500);
             response = retrieve(pending.getString("id"));
         }
         checkPaused();
@@ -102,13 +102,25 @@ class OpenAiTransport implements QuizGeneration.Transport {
     JSONObject httpWithConnectionRetry(String method, String url, JSONObject body, String retryProgress) throws Exception {
         for (int attempt = 0; ; attempt++) {
             try { return http(method, url, body); }
-            catch (UnknownHostException | ConnectException e) {
+            catch (IOException e) {
+                if (!retryable(method,e)) throw e;
                 if (attempt >= CONNECTION_RETRY_DELAYS_MS.length) throw e;
                 progress.show(retryProgress + " • pokus " + (attempt + 2) + "/" +
                         (CONNECTION_RETRY_DELAYS_MS.length + 1));
                 waitForPoll(CONNECTION_RETRY_DELAYS_MS[attempt]);
             }
         }
+    }
+
+    static boolean retryable(String method, IOException e) {
+        if (e instanceof UnknownHostException || e instanceof ConnectException) return true;
+        if (!"GET".equals(method)) return false;
+        if (e instanceof SocketTimeoutException || e instanceof SocketException || e instanceof EOFException) return true;
+        if (e instanceof ApiException) {
+            ApiException api = (ApiException)e;
+            return (api.status == 429 && !isCreditExhausted(api)) || api.status == 408 || api.status >= 500;
+        }
+        return false;
     }
 
     void waitForPoll(long millis) throws InterruptedException, InterruptedIOException {
@@ -123,7 +135,7 @@ class OpenAiTransport implements QuizGeneration.Transport {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         active = c;
         try {
-            c.setConnectTimeout(6500); c.setReadTimeout(45000);
+            c.setConnectTimeout(15000); c.setReadTimeout(60000);
             c.setInstanceFollowRedirects(false);
             c.setRequestMethod(method);
             c.setRequestProperty("Authorization", "Bearer " + apiKey);
