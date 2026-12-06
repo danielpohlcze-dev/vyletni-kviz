@@ -50,7 +50,7 @@ public class NineOfTenDeviceTest {
             JSONArray full=new JSONObject(prepared[0]).getJSONObject("result").getJSONArray("questions");
             assertEquals(10,full.length());
             assertEquals("Jakou možnost patří vybrat u první otázky?",full.getJSONObject(0).getString("question"));
-            for(int i=1;i<10;i++)assertTrue(full.getJSONObject(i).similar(kept[0].getJSONObject(i-1)));
+            for(int i=1;i<10;i++)assertEquals(kept[0].getJSONObject(i-1).toString(),full.getJSONObject(i).toString());
             s.onActivity(a->{
                 assertFalse(a.prefs.contains("ai_pending"));
                 a.openPrepared();
