@@ -1,4 +1,4 @@
-name: Vyletni kviz 2.8.2 fast online start
+name: Vyletni kviz 2.8.3 fast online start
 on:
   push:
     branches: ['codex/rychly-online-start-2.8.2']
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 571390ddf64a945ea17c8743a5109b311baa90cd
+          ref: 9b12fcb9b5935268cbf0a1867c46e46526af1b1a
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,7 +23,7 @@ jobs:
       - run: gradle testQualityUnitTest assembleQuality assembleQualityAndroidTest
       - uses: actions/upload-artifact@v4
         with:
-          name: VyletniKviz-2.8.2-online-test
+          name: VyletniKviz-2.8.3-online-test
           path: app/build/outputs/apk/quality/app-quality.apk
           if-no-files-found: error
       - name: Enable KVM
@@ -43,9 +43,9 @@ jobs:
             adb install app/build/outputs/apk/quality/app-quality.apk
             adb install app/build/outputs/apk/androidTest/quality/app-quality-androidTest.apk
             adb shell input keyevent 82
-            adb shell am instrument -w -e class cz.ctuprotebe.vyletnikviz.OnlineRoundDeviceTest,cz.ctuprotebe.vyletnikviz.NativeBackendTransportTest cz.ctuprotebe.vyletnikviz.online282.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/quiz-fast-device.txt
+            adb shell am instrument -w -e class cz.ctuprotebe.vyletnikviz.OnlineRoundDeviceTest,cz.ctuprotebe.vyletnikviz.NativeBackendTransportTest cz.ctuprotebe.vyletnikviz.online283.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/quiz-fast-device.txt
             grep -q 'OK (2 tests)' /tmp/quiz-fast-device.txt
-            adb shell am instrument -w -e class 'cz.ctuprotebe.vyletnikviz.Quiz281DeviceQaTest#generateThreeNewQuestionsWithRealFreeBackend' cz.ctuprotebe.vyletnikviz.online282.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/quiz-fast-live.txt
+            adb shell am instrument -w -e class 'cz.ctuprotebe.vyletnikviz.Quiz281DeviceQaTest#generateThreeNewQuestionsWithRealFreeBackend' cz.ctuprotebe.vyletnikviz.online283.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/quiz-fast-live.txt
             adb logcat -d -s Quiz282QA:I '*:S' | tee /tmp/quiz-fast-timing.txt
             grep -q 'OK (1 test)' /tmp/quiz-fast-live.txt
       - uses: actions/upload-artifact@v4
