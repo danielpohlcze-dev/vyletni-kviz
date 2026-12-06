@@ -1,0 +1,55 @@
+name: Vyletni kviz 2.8.1 startup on Android 16
+on:
+  push:
+    branches: ['codex/oprava-startu-kvizu-2.8.0']
+permissions:
+  contents: read
+jobs:
+  verify-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle testQualityUnitTest assembleQuality
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-quiz-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Cold launch and reopen without a network or API key
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install app/build/outputs/apk/quality/app-quality.apk
+            adb shell input keyevent 82
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb logcat -c
+            adb shell am start -W -n cz.ctuprotebe.vyletnikviz.offline281/cz.ctuprotebe.vyletnikviz.MainActivity | tee /tmp/quiz-launch
+            grep -q 'Status: ok' /tmp/quiz-launch
+            adb shell pidof cz.ctuprotebe.vyletnikviz.offline281
+            adb shell dumpsys activity activities | grep -E 'ResumedActivity.*cz.ctuprotebe.vyletnikviz.offline281'
+            adb shell am force-stop cz.ctuprotebe.vyletnikviz.offline281
+            adb shell am start -W -n cz.ctuprotebe.vyletnikviz.offline281/cz.ctuprotebe.vyletnikviz.MainActivity | tee /tmp/quiz-relaunch
+            grep -q 'Status: ok' /tmp/quiz-relaunch
+            adb shell pidof cz.ctuprotebe.vyletnikviz.offline281
+            adb logcat -d -b crash > /tmp/quiz-crash.log
+            test ! -s /tmp/quiz-crash.log || ! grep -F 'Process: cz.ctuprotebe.vyletnikviz.offline281' /tmp/quiz-crash.log
+      - name: Upload verified test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VyletniKviz-2.8.1-test
+          path: app/build/outputs/apk/quality/app-quality.apk
+          if-no-files-found: error
