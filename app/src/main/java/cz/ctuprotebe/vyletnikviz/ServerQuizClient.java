@@ -95,7 +95,9 @@ final class ServerQuizClient {
             checkPaused();
             try {
                 if (attempt == 0) progress.show("Doplňuji " + body.getJSONArray("plan").length() + " otázek…");
-                JSONObject result = post(body);
+                int remainingMs = shortBatch ? (int)((deadline-System.nanoTime())/1_000_000L) : 0;
+                if (shortBatch && remainingMs < 350) break;
+                JSONObject result = post(body, remainingMs);
                 validate(result);
                 journal.put("server_result", result);
                 checkpoint.save();
@@ -138,10 +140,14 @@ final class ServerQuizClient {
         return "Kvíz se ještě bezpečně připravuje • pokračuji ve stejné úloze…";
     }
 
-    private JSONObject post(JSONObject body) throws Exception {
+    private JSONObject post(JSONObject body, int remainingMs) throws Exception {
         checkPaused();
         HttpURLConnection c = openConnection();
-        if(journal.optBoolean("short_batch")){c.setConnectTimeout(3500);c.setReadTimeout(14000);}
+        if(remainingMs>0){
+            int connectMs=Math.min(3500,Math.max(100,remainingMs/3));
+            c.setConnectTimeout(connectMs);
+            c.setReadTimeout(Math.min(14000,Math.max(100,remainingMs-connectMs)));
+        }
         active = c;
         try {
             writeJson(c, body);
