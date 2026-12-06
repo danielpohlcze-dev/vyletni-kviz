@@ -78,12 +78,15 @@ public class MainActivityTest {
         }
     }
 
-    @Test public void offlineGamePassUndoRedoAndRevealWork() {
+    @Test public void gamePassUndoRedoAndRevealWork() {
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
             onView(withText("＋  Začít nový výlet")).perform(click());
             onView(withText("Zvuky a jemné vibrace")).perform(scrollTo(), click());
-            onView(withText("Připravit offline kvíz")).perform(scrollTo(), click());
-            onView(withText("Hrát všeobecný kvíz")).inRoot(isDialog()).perform(click());
+            ignored.onActivity(activity -> {
+                activity.players.clear(); activity.players.add(new MainActivity.Player("Barča","Kultura",activity.PINK));
+                activity.players.add(new MainActivity.Player("Dominik","Sport",activity.BLUE));activity.cfg=new MainActivity.Config();
+                FullGameTest.addQuestions(activity,10);activity.start();
+            });
             onView(withText(startsWith("Na tahu: Barča"))).check(matches(isDisplayed()));
             onView(withText("Neví – předat hráči Dominik")).perform(scrollTo(), click());
             onView(withText(startsWith("Přebírá: Dominik"))).check(matches(isDisplayed()));
@@ -150,7 +153,7 @@ public class MainActivityTest {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(a -> {
                 try {
-                    a.quick(); a.cfg.sound = false;
+                    FullGameTest.game(a,2,2); a.cfg.sound = false;
                     org.json.JSONObject q = a.quiz.get(0).json();
                     q.put("sources", new org.json.JSONArray().put(new org.json.JSONObject()
                             .put("url", "https://example.org/test-fixture").put("title", "Testovací zdroj")

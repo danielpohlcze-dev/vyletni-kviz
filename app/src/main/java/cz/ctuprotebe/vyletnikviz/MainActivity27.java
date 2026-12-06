@@ -12,9 +12,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * Version 2.7.3 uses AppDeploy as the primary quiz provider and can use the
- * user's encrypted OpenAI API key as a fallback. Provider changes are never
- * automatic: a confirmed credit/billing failure always asks the user first.
+ * Online games and backward-compatible resumption of unfinished 2.7 requests.
  */
 public class MainActivity27 extends MainActivity {
     static final String PROVIDER_APPDEPLOY = "appdeploy";
@@ -40,26 +38,26 @@ public class MainActivity27 extends MainActivity {
         } else newGeneration();
     }
 
-    @Override void newGeneration() {
-        try {
-            JSONObject journal = new JSONObject()
-                    .put("version", 27)
-                    .put("provider", PROVIDER_APPDEPLOY)
-                    .put("request_id", newRequestId())
-                    .put("context", generationContext())
-                    .put("as_of", new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()))
-                    .put("plan", generationPlan())
-                    .put("accepted", new JSONArray());
-            if (!prefs.edit().putString("ai_pending", journal.toString()).commit()) throw new IOException();
-            runGeneration(journal);
-        } catch (Exception e) {
-            toast("Přípravu se nepodařilo uložit. Zkuste uvolnit místo v telefonu.");
-        }
+    private final OnlinePlay online = new OnlinePlay(this);
+
+    @Override void newGeneration() { online.begin(); }
+
+    @Override int displayQuestionCount() {
+        return cfg != null && !cfg.roundId.isEmpty() ? cfg.count : super.displayQuestionCount();
+    }
+    @Override void question() { super.question(); online.onQuestion(); }
+    @Override void next() { if (!online.waitForNext()) super.next(); }
+    void advanceReady() { super.next(); }
+    @Override void home() { online.leave(); super.home(); }
+    @Override void finishQuiz() {
+        if (cfg != null && !cfg.roundId.isEmpty()) prefs.edit().remove("round_" + cfg.roundId).apply();
+        super.finishQuiz();
     }
 
     @Override void resumeGeneration() {
         try {
             JSONObject journal = new JSONObject(prefs.getString("ai_pending", ""));
+            if (journal.optInt("version") == 28) { online.resumeFirst(journal.getString("id")); return; }
             if (journal.optInt("version") != 27) {
                 if (!journal.has("context") || !journal.has("plan")) throw new JSONException("missing context");
                 journal.put("version", 27).put("provider", PROVIDER_APPDEPLOY).put("request_id", newRequestId());
@@ -332,14 +330,6 @@ public class MainActivity27 extends MainActivity {
         } catch (Exception ex) { return false; }
     }
 
-    private void offlineFromPending() {
-        try {
-            JSONObject journal = new JSONObject(prefs.getString("ai_pending", ""));
-            restoreGenerationContext(journal.getJSONObject("context"));
-            offlineStart();
-        } catch (Exception ex) { setup(); }
-    }
-
     void showProviderError(Exception e) {
         home();
 
@@ -359,7 +349,7 @@ public class MainActivity27 extends MainActivity {
                 dialog.setPositiveButton("Nastavit OpenAI zálohu", (d, w) -> connection())
                         .setNegativeButton("Později", null);
             }
-            dialog.setNeutralButton("Hrát offline", (d,w) -> offlineFromPending()).show();
+            dialog.show();
             return;
         }
 
@@ -368,7 +358,6 @@ public class MainActivity27 extends MainActivity {
                     .setTitle("OpenAI záloha není nastavená")
                     .setMessage(e.getMessage() + "\n\nZadání zůstalo uložené.")
                     .setPositiveButton("Nastavit OpenAI zálohu", (d, w) -> connection())
-                    .setNeutralButton("Hrát offline", (d,w) -> offlineFromPending())
                     .setNegativeButton("Později", null)
                     .show();
             return;
@@ -392,7 +381,6 @@ public class MainActivity27 extends MainActivity {
                                 + "\n\nChcete zkusit přepnout tento kvíz zpět na AppDeploy? Přepnutí se provede až po vašem potvrzení.")
                         .setPositiveButton("Zkusit AppDeploy", (d, w) -> switchPendingProvider(PROVIDER_APPDEPLOY))
                         .setNegativeButton("Zůstat na OpenAI", null)
-                        .setNeutralButton("Hrát offline", (d,w) -> offlineFromPending())
                         .show();
                 return;
             }
@@ -401,7 +389,6 @@ public class MainActivity27 extends MainActivity {
                     .setMessage(OpenAiTransport.errorMessage(e)
                             + "\n\nOpenAI příprava zůstala uložená a pokračování naváže na stejný stav.")
                     .setPositiveButton("Pokračovat v přípravě", (d, w) -> resumeGeneration())
-                    .setNeutralButton("Hrát offline", (d,w) -> offlineFromPending())
                     .setNegativeButton("Později", null)
                     .show();
             return;
@@ -433,95 +420,69 @@ public class MainActivity27 extends MainActivity {
     }
 
     @Override void connection() {
+        online.leave();
         base();
-        title("PŘIPOJENÍ K AI", "AppDeploy + automatická OpenAI záloha při limitu.");
-
-        TextView primary = tv("1. AppDeploy • primární zdroj", 18, true);
-        primary.setTextColor(GREEN);
-        root.addView(primary);
-        root.addView(tv("Běžně generuje jako první. Při limitu nebo nedostupné AI kapacitě aplikace ihned použije uložený OpenAI klíč.", 15, false));
-
+        title("PŘIPOJENÍ K AI", "Jeden klíč OpenAI pro všechny vaše výlety.");
         boolean saved = !getSecret().isEmpty();
-        TextView backup = tv(saved
-                ? "2. OpenAI API • záloha je připravená"
-                : "2. OpenAI API • záložní klíč zatím chybí", 18, true);
-        backup.setTextColor(saved ? GREEN : RED);
-        root.addView(backup);
-        root.addView(tv("Při vyčerpaném OpenAI kreditu se aplikace zeptá, zda chcete zkusit AppDeploy nebo hrát offline. Automaticky přepne na OpenAI nejvýše jednou za přípravu.", 15, false));
-
-        String event = prefs.getString(PREF_PROVIDER_EVENT, "");
-        if (!event.isEmpty()) {
-            TextView last = tv("Poslední stav: " + event, 14, true);
-            last.setTextColor(Color.rgb(120, 80, 20));
-            root.addView(last);
-        }
-
-        EditText key = edit(saved
-                ? "Nový záložní OpenAI klíč (prázdné = ponechat)"
-                : "Vložte záložní OpenAI API klíč", "");
+        root.addView(tv(saved ? "✓ Klíč je uložený v telefonu" : "Zatím není uložený klíč OpenAI", 18, true));
+        EditText key = edit(saved ? "Ponechte prázdné pro zachování klíče" : "Vložte celý stávající klíč sk-…", "");
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setSaveEnabled(false);
+        key.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         root.addView(key);
-        root.addView(tv("Klíč je uložený šifrovaně přes Android Keystore a není součástí APK ani GitHubu. Použije se automaticky při limitu AppDeploy. Spotřeba OpenAI API se účtuje podle vašeho tarifu.", 14, false));
-
-        Button save = btn(saved ? "Ponechat nebo změnit záložní klíč" : "Uložit záložní OpenAI klíč");
+        android.widget.CheckBox direct = check("Použít můj klíč OpenAI jako první", prefs.getBoolean("direct_first", true));
+        root.addView(direct);
+        root.addView(tv("Při vypnuté volbě začne bezplatný AppDeploy. Při jeho limitu přejde hra na váš uložený klíč. Klíč se ukládá šifrovaně v telefonu a posílá se pouze OpenAI.", 15, false));
+        Button save = btn("Uložit připojení");
         save.setOnClickListener(v -> {
             String value = key.getText().toString().trim();
-            if (value.isEmpty() && saved) {
-                home();
-                return;
-            }
-            if (!value.startsWith("sk-")) {
-                toast("To nevypadá jako platný OpenAI API klíč");
-                return;
+            if (!value.isEmpty() && !value.matches("sk-[A-Za-z0-9_-]{12,}")) {
+                toast("Vložte celý klíč. Zkrácený tvar s tečkami nefunguje."); return;
             }
             try {
-                boolean waitingForChoice = pendingAppDeployCreditLimited();
-                setSecret(value);
-                key.setText("");
-                if (waitingForChoice) {
-                    new AlertDialog.Builder(this)
-                            .setTitle("OpenAI záloha je připravená")
-                            .setMessage("AppDeploy u uloženého kvízu hlásil limit. Chcete teď přepnout přípravu na OpenAI API?")
-                            .setPositiveButton("Přepnout na OpenAI", (d, w) -> switchPendingProvider(PROVIDER_OPENAI))
-                            .setNegativeButton("Ne, zatím ne", (d, w) -> connection())
-                            .show();
-                } else {
-                    toast("OpenAI záloha je připravená");
-                    connection();
-                }
-            } catch (Exception ex) {
-                toast("Klíč se nepodařilo bezpečně uložit");
-            }
+                if (!value.isEmpty()) setSecret(value);
+                prefs.edit().putBoolean("direct_first", direct.isChecked()).apply();
+                key.setText(""); toast("Připojení uloženo"); connection();
+            } catch (Exception e) { toast("Klíč se nepodařilo bezpečně uložit."); }
         });
         root.addView(save);
-
         if (saved) {
-            Button remove = secondary("Odstranit záložní OpenAI klíč");
-            remove.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle("Odstranit záložní klíč?")
-                    .setMessage("AppDeploy bude dál fungovat jako primární zdroj. Při jeho kreditním limitu ale nebude možné přepnout na OpenAI, dokud klíč znovu nenastavíte.")
-                    .setPositiveButton("Odstranit", (d, w) -> {
-                        clearSecret();
-                        toast("Záložní OpenAI klíč byl odstraněn");
-                        connection();
-                    })
-                    .setNegativeButton("Ponechat", null)
-                    .show());
-            root.addView(remove);
+            Button verify = secondary("Ověřit uložený klíč");
+            TextView status = tv("", 15, false);
+            root.addView(verify); root.addView(status);
+            verify.setOnClickListener(v -> {
+                verify.setEnabled(false); status.setText("Ověřuji přístup u OpenAI…");
+                String secret = getSecret();
+                new Thread(() -> {
+                    String message;
+                    try {
+                        JSONObject result = new OpenAiTransport(secret, new JSONObject(), () -> {}).http(
+                                "GET", "https://api.openai.com/v1/models/" + OnlineRound.MODEL, null);
+                        message = OnlineRound.MODEL.equals(result.optString("id"))
+                                ? "✓ Klíč je aktivní a projekt vidí model pro kvíz."
+                                : "OpenAI odpovědělo, ale verzi modelu nepotvrdilo.";
+                    } catch (OpenAiTransport.ApiException e) {
+                        message = e.status == 403 ? "Projekt nepovolil kontrolu seznamu modelů. Přístup ke generování ověří první hra." : e.getMessage();
+                    } catch (Exception e) { message = "Ověření se nedokončilo. Zkontrolujte připojení k internetu."; }
+                    final String text = message;
+                    runOnUiThread(() -> { if (!isDestroyed()) { verify.setEnabled(true); status.setText(text); } });
+                }, "quiz-key-status").start();
+            });
+            Button forget = secondary("Odstranit klíč z telefonu");
+            forget.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("Odstranit uložený klíč z tohoto telefonu?")
+                    .setPositiveButton("Odstranit", (d,w) -> { clearSecret(); connection(); }).setNegativeButton("Ponechat", null).show());
+            root.addView(forget);
         }
-
         if (prefs.contains("ai_pending")) {
-            Button pending = secondary("Zpět k uložené přípravě");
-            pending.setOnClickListener(v -> resumeGeneration());
-            root.addView(pending);
+            Button pending=secondary("Pokračovat v přípravě"); pending.setOnClickListener(v -> resumeGeneration()); root.addView(pending);
+        } else if (prefs.contains("resume")) {
+            Button play=secondary("Zpět do hry"); play.setOnClickListener(v -> resume()); root.addView(play);
         }
-
-        Button back = secondary("Zpět");
-        back.setOnClickListener(v -> home());
-        root.addView(back);
+        Button back=secondary("Hlavní nabídka"); back.setOnClickListener(v -> home()); root.addView(back);
     }
 
     @Override public void onBackPressed() {
+        if (online.atWaitScreen()) { home(); return; }
         if (generationRunning) {
             if (serverClient != null) serverClient.pause();
             if (aiTransport != null) aiTransport.pause();
@@ -532,6 +493,7 @@ public class MainActivity27 extends MainActivity {
     }
 
     @Override protected void onDestroy() {
+        online.leave();
         if (serverClient != null) serverClient.pause();
         if (aiTransport != null) aiTransport.pause();
         super.onDestroy();

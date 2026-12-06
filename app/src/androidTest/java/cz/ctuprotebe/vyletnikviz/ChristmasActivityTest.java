@@ -24,8 +24,9 @@ public class ChristmasActivityTest {
    onView(withText("＋  Začít nový výlet")).perform(click());
    onView(withText(MainActivity.CHRISTMAS_CATEGORY)).perform(scrollTo()).check(matches(isNotChecked())).perform(click()).check(matches(isChecked()));
    onView(withText("Zvuky a jemné vibrace")).perform(scrollTo(),click());
-   onView(withText("Připravit offline kvíz")).perform(scrollTo(),click());
-   onView(withText("Hrát vánoční kvíz")).inRoot(isDialog()).perform(click());
+   scenario.onActivity(a -> OnlineRoundDeviceTest.seed(a,"Vánoční výlet","",MainActivity.CHRISTMAS_CATEGORY,false));
+   onView(withText("Spustit online kvíz")).perform(scrollTo(),click());
+   onView(withText("Pokračovat v uloženém")).inRoot(isDialog()).perform(click());
    scenario.onActivity(a->{assertEquals(10,a.quiz.size()); assertFalse(a.cfg.strong); assertFalse(a.cfg.bizarre);});
    for(int i=0;i<10;i++){
     final int index=i;

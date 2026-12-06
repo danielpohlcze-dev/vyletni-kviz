@@ -29,10 +29,10 @@ public class Version27ActivityTest {
             onView(withText("⛰  VÝLETNÍ KVÍZ")).check(matches(isDisplayed()));
             onView(withText("⚙  Připojení k AI")).perform(click());
             onView(withText("PŘIPOJENÍ K AI")).check(matches(isDisplayed()));
-            onView(withText("1. AppDeploy • primární zdroj")).check(matches(isDisplayed()));
-            onView(withText("2. OpenAI API • záložní klíč zatím chybí")).check(matches(isDisplayed()));
-            onView(withText("AppDeploy + automatická OpenAI záloha při limitu.")).check(matches(isDisplayed()));
-            onView(withText(containsString("Automaticky přepne na OpenAI nejvýše jednou"))).check(matches(isDisplayed()));
+            onView(withText("Použít můj klíč OpenAI jako první")).check(matches(isDisplayed()));
+            onView(withText("Zatím není uložený klíč OpenAI")).check(matches(isDisplayed()));
+            onView(withText("Jeden klíč OpenAI pro všechny vaše výlety.")).check(matches(isDisplayed()));
+            onView(withText(containsString("Při vypnuté volbě začne bezplatný AppDeploy"))).check(matches(isDisplayed()));
         }
     }
 

@@ -35,7 +35,12 @@ public class FullGameTest {
     static void game(MainActivity a,int count,int length){
         a.cfg=new MainActivity.Config();a.cfg.sound=false;a.cfg.title="Okoř";a.cfg.date="25. 6. 2026";
         a.players.clear();for(int i=0;i<count;i++)a.players.add(new MainActivity.Player("Hráč "+(i+1),"Historie",a.BLUE));
-        a.loadAsset();a.trim(length);a.start();
+        addQuestions(a,length);a.start();
+    }
+    static void addQuestions(MainActivity a,int length){
+        a.quiz.clear();
+        for(int i=0;i<length;i++) a.quiz.add(new MainActivity.Question("Testovací otázka "+(i+1)+"?",
+                new String[]{"Jedna","Dvě","Tři","Čtyři"},i%4,"Vysvětlení z testu.",false));
     }
     static void noCrash(ThrowingAction action){try{action.run();}catch(Exception e){throw new AssertionError(e);}}
     interface ThrowingAction{void run()throws Exception;}

@@ -1,0 +1,124 @@
+package cz.ctuprotebe.vyletnikviz;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+import java.net.SocketTimeoutException;
+import java.util.*;
+import static org.junit.Assert.*;
+
+public class OnlineRoundTest {
+    private static JSONObject round(int n,boolean paid) throws Exception {
+        JSONArray plan=new JSONArray();
+        for(int i=1;i<=n;i++) plan.put(new JSONObject().put("slot",i).put("requested_topic","Téma "+i)
+                .put("hard",i%2==0).put("assigned_player","Soukromé jméno").put("mode","vseobecny"));
+        return OnlineRound.create("vk28_0123456789abcdef",plan,new JSONObject().put("note","soukromá poznámka"),new JSONArray(),paid);
+    }
+    private static JSONArray options(){return new JSONArray(Arrays.asList("První","Druhá","Třetí","Čtvrtá"));}
+    private static JSONObject envelope(String key,JSONArray values)throws Exception{
+        JSONObject text=new JSONObject().put("type","output_text").put("text",new JSONObject().put(key,values).toString());
+        return new JSONObject().put("status","completed").put("output",new JSONArray().put(new JSONObject().put("content",new JSONArray().put(text))));
+    }
+
+    static class Network implements OnlineRound.Network {
+        final List<Integer> batches=new ArrayList<>();
+        final Set<String> tokens=new HashSet<>();
+        int drafts,reviews,freeCalls, badSlotOnce;
+        boolean freeLimit, paidKey=true, disconnectReview, wrongEvidence;
+        public boolean hasKey(){return paidKey;}
+        public JSONArray sources(JSONArray slots,String seed)throws Exception{
+            batches.add(slots.length());
+            JSONArray rows=new JSONArray();
+            for(int i=0;i<slots.length();i++){
+                JSONObject s=slots.getJSONObject(i);
+                assertEquals(2,s.length()); assertEquals(i+1,s.getInt("slot"));
+                rows.put(new JSONObject().put("slot",i+1).put("topic",s.getString("topic"))
+                        .put("sources",new JSONArray().put(new JSONObject().put("title","Český článek").put("extract","Toto je přesný úryvek ze zdroje.").put("url","https://cs.wikipedia.org/wiki/Test"))));
+            }return rows;
+        }
+        public JSONObject paid(JSONObject call,JSONObject body)throws Exception{
+            assertFalse(body.has("tools")); assertEquals("none",body.getJSONObject("reasoning").getString("effort"));
+            assertFalse(body.toString().contains("soukromá poznámka")); assertFalse(body.toString().contains("Soukromé jméno"));
+            tokens.add(call.getString("call_token"));
+            JSONObject input=new JSONObject(body.getString("input")); JSONArray out=new JSONArray();
+            if(input.has("slots")){
+                drafts++;JSONArray slots=input.getJSONArray("slots");
+                for(int i=0;i<slots.length();i++){
+                    JSONObject s=slots.getJSONObject(i);
+                    out.put(new JSONObject().put("slot",i+1).put("question","Co označuje "+s.getString("topic")+"?")
+                            .put("options",options()).put("correct",1).put("source",0).put("evidence",wrongEvidence?"vymyšlený údaj":"přesný úryvek"));
+                }
+                return envelope("questions",out);
+            }
+            reviews++;
+            if(disconnectReview){disconnectReview=false;throw new SocketTimeoutException();}
+            JSONArray ques=input.getJSONArray("items");
+            for(int i=0;i<ques.length();i++){
+                JSONObject q=ques.getJSONObject(i);
+                assertFalse(q.has("correct"));assertFalse(q.has("explanation"));assertFalse(q.has("evidence"));
+                int vote=q.getInt("slot")==badSlotOnce && reviews==1?0:1;
+                out.put(new JSONObject().put("slot",q.getInt("slot")).put("answer",vote).put("why","Podklad vysvětluje správnou možnost."));
+            }
+            return envelope("reviews",out);
+        }
+        public JSONObject free(JSONObject job)throws Exception{
+            freeCalls++;
+            if(freeLimit) throw new ServerQuizClient.ServerException(429,"ai_usage_limit_exceeded","limit");
+            assertFalse(job.getJSONObject("context").toString().contains("soukromá poznámka"));
+            JSONArray out=new JSONArray(), slots=job.getJSONArray("plan");
+            for(int i=0;i<slots.length();i++) out.put(new JSONObject().put("slot",i+1)
+                    .put("question","Co označuje "+slots.getJSONObject(i).getString("requested_topic")+"?")
+                    .put("options",options()).put("correct",0).put("explanation","Vysvětlení jednoznačné odpovědi."));
+            return new JSONObject().put("questions",out);
+        }
+    }
+
+    private static void run(JSONObject r,Network n)throws Exception {OnlineRound.generate(r,n,()->{},s->{});}
+
+    @Test public void firstThreeThenFiveOnlyOnDemand()throws Exception{
+        JSONObject r=round(30,true);Network n=new Network();
+        run(r,n);assertEquals(3,OnlineRound.playable(r).length());assertEquals(1,n.drafts);assertEquals(1,n.reviews);
+        while(OnlineRound.playable(r).length()<30) run(r,n);
+        assertEquals(Arrays.asList(3,5,5,5,5,5,2),n.batches);
+        for(int i=0;i<30;i++){
+            JSONObject q=OnlineRound.playable(r).getJSONObject(i);assertEquals("Téma "+(i+1),q.getString("requested_topic"));
+            assertEquals(i%2==1,q.getBoolean("hard"));assertEquals("Soukromé jméno",q.getString("assigned_player"));
+            assertEquals(1,q.getJSONArray("sources").length());
+        }assertEquals(14,n.tokens.size());
+    }
+    @Test public void interruptionDuringReviewRetainsAuthoredBatch()throws Exception{
+        JSONObject r=round(10,true);Network n=new Network();n.disconnectReview=true;
+        assertThrows(SocketTimeoutException.class,()->run(r,n));
+        JSONObject restored=new JSONObject(r.toString());run(restored,n);
+        assertEquals(1,n.drafts);assertEquals(1,n.batches.size());assertEquals(2,n.tokens.size());
+        assertEquals(3,OnlineRound.playable(restored).length());
+    }
+    @Test public void rejectedMiddleSlotDoesNotRegenerateNeighbors()throws Exception{
+        JSONObject r=round(10,true);Network n=new Network();n.badSlotOnce=2;
+        run(r,n);assertEquals(2,r.getJSONArray("ready").length());assertEquals(1,OnlineRound.playable(r).length());
+        run(r,n);assertEquals(Arrays.asList(3,1),n.batches);assertEquals(3,OnlineRound.playable(r).length());
+    }
+    @Test public void freeLimitSwitchesOnceAndKeepsSameKey()throws Exception{
+        JSONObject r=round(10,false);Network n=new Network();n.freeLimit=true;
+        run(r,n);run(r,n);assertEquals(1,n.freeCalls);assertEquals(2,n.drafts);assertEquals("openai",r.getString("provider"));
+    }
+    @Test public void successfulFreeServiceDoesNotCallPaidProvider()throws Exception{
+        JSONObject r=round(10,false);Network n=new Network();run(r,n);assertEquals(1,n.freeCalls);assertEquals(0,n.drafts);
+        assertEquals(3,OnlineRound.playable(r).length());
+    }
+    @Test public void quotaWithoutKeyDoesNotGenerateOrDiscardProgress()throws Exception{
+        JSONObject r=round(10,false);Network n=new Network();n.freeLimit=true;n.paidKey=false;
+        assertThrows(ServerQuizClient.ServerException.class,()->run(r,n));assertEquals(0,n.drafts);assertTrue(r.has("batch"));
+        n.paidKey=true;run(r,n);assertEquals(3,OnlineRound.playable(r).length());
+    }
+    @Test public void unsupportedSourcesAreRejectedWithBoundedRepair()throws Exception{
+        JSONObject r=round(3,true);Network n=new Network();n.wrongEvidence=true;
+        assertThrows(QuizGeneration.QualityException.class,()->run(r,n));assertEquals(0,OnlineRound.playable(r).length());
+        assertEquals(2,n.drafts);assertEquals(2,n.reviews);
+    }
+    @Test public void duplicatesAcrossTripsNeverBecomePlayable()throws Exception{
+        JSONObject r=round(3,true);r.getJSONArray("recent").put("Co označuje Téma 1?");Network n=new Network();
+        assertThrows(QuizGeneration.QualityException.class,()->run(r,n));assertEquals(2,r.getJSONArray("ready").length());
+        assertEquals(0,OnlineRound.playable(r).length());assertEquals(Arrays.asList(3,1),n.batches);
+    }
+}

@@ -46,10 +46,9 @@ public class TripExperienceAuditTest {
             onView(withHint("Poznámka nebo hláška z výletu")).perform(replaceText("Výlet, na který chceme vzpomínat"), closeSoftKeyboard());
             screenshot("ux-02-trip-setup-top");
 
-            onView(withText("Připravit offline kvíz")).perform(scrollTo(), click());
-            onView(withText("Offline kvíz")).inRoot(isDialog()).check(matches(isDisplayed()));
-            onView(withText("Hrát všeobecný kvíz")).inRoot(isDialog()).perform(click());
-
+            scenario.onActivity(a -> OnlineRoundDeviceTest.seed(a,"Podzimní Haná","Výlet, na který chceme vzpomínat","Historie",false));
+            onView(withText("Spustit online kvíz")).perform(scrollTo(), click());
+            onView(withText("Pokračovat v uloženém")).inRoot(isDialog()).perform(click());
             onView(withText(startsWith("Na tahu: Barča"))).check(matches(isDisplayed()));
             screenshot("ux-03-first-question");
 
@@ -95,7 +94,9 @@ public class TripExperienceAuditTest {
 
     @Test public void saveResumeAndServerConnectionFeelNaturalOnTheRealLauncher() {
         try (ActivityScenario<MainActivity27> scenario = ActivityScenario.launch(MainActivity27.class)) {
+            scenario.onActivity(a -> OnlineRoundDeviceTest.seed(a,"Rychlý kvíz","","Historie",false));
             onView(withText("⚡  Rychlá hra ve dvou")).perform(click());
+            onView(withText("Pokračovat v uloženém")).inRoot(isDialog()).perform(click());
             onView(withText(startsWith("Na tahu: Barča"))).check(matches(isDisplayed()));
             onView(withText("Uložit rozehranou hru a skončit")).perform(scrollTo(), click());
             onView(withText("Přerušit hru?")).inRoot(isDialog()).check(matches(isDisplayed()));
@@ -110,9 +111,9 @@ public class TripExperienceAuditTest {
             onView(withText("Uložit a skončit")).inRoot(isDialog()).perform(click());
             onView(withText("⚙  Připojení k AI")).perform(click());
             onView(withText("PŘIPOJENÍ K AI")).check(matches(isDisplayed()));
-            onView(withText("1. AppDeploy • primární zdroj")).check(matches(isDisplayed()));
-            onView(withText("2. OpenAI API • záložní klíč zatím chybí")).check(matches(isDisplayed()));
-            onView(withText(containsString("Pokud AppDeploy vrátí HTTP 402"))).check(matches(isDisplayed()));
+            onView(withText("Použít můj klíč OpenAI jako první")).check(matches(isDisplayed()));
+            onView(withText("Zatím není uložený klíč OpenAI")).check(matches(isDisplayed()));
+            onView(withText(containsString("Při vypnuté volbě začne bezplatný AppDeploy"))).check(matches(isDisplayed()));
             screenshot("ux-08-server-connection");
         }
     }

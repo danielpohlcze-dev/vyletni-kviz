@@ -7,8 +7,8 @@ android {
         applicationId 'cz.ctuprotebe.vyletnikviz'
         minSdk 26
         targetSdk 35
-        versionCode 20
-        versionName '2.7.7'
+        versionCode 21
+        versionName '2.7.8'
         manifestPlaceholders = [appLabel: 'Výletní kvíz']
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
@@ -17,8 +17,8 @@ android {
     buildTypes {
         quality {
             initWith debug
-            applicationIdSuffix '.quality276'
-            manifestPlaceholders = [appLabel: 'Výletní kvíz 2.7.7']
+            applicationIdSuffix '.quality275'
+            manifestPlaceholders = [appLabel: 'Výletní kvíz 2.7.8']
             matchingFallbacks = ['debug']
         }
     }

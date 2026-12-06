@@ -30,8 +30,8 @@ public class OpenAiTransportTest {
         };
         second.call(body());
         assertEquals(1,calls.stream().filter("POST"::equals).count());
-        assertEquals(8,calls.stream().filter("GET"::equals).count());
-        second.call(body());assertEquals(9,calls.size()); // persisted completed result is reused too
+        assertEquals(OpenAiTransport.CONNECTION_RETRY_DELAYS_MS.length+2,calls.stream().filter("GET"::equals).count());
+        second.call(body());assertEquals(OpenAiTransport.CONNECTION_RETRY_DELAYS_MS.length+3,calls.size()); // persisted completed result is reused too
     }
     @Test public void ambiguousPostTimeoutIsNeverAutomaticallyReplayed() throws Exception {
         final int[] calls={0};OpenAiTransport t=new OpenAiTransport("fake-test-key",new JSONObject(),()->{}){
@@ -39,7 +39,7 @@ public class OpenAiTransportTest {
         };
         assertThrows(SocketTimeoutException.class,()->t.call(body()));assertEquals(1,calls[0]);
     }
-    @Test public void dnsFailureGetsBoundedRetriesForAboutOneMinuteAndCorrectMessage() throws Exception {
+    @Test public void dnsFailureHasBoundedRetriesAndCorrectMessage() throws Exception {
         final int[] calls={0};OpenAiTransport t=new OpenAiTransport("fake-test-key",new JSONObject(),()->{}){
             @Override JSONObject http(String m,String u,JSONObject b)throws Exception{calls[0]++;throw new UnknownHostException();}
             @Override void waitForPoll(long millis){}

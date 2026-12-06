@@ -88,10 +88,13 @@ final class ServerQuizClient {
                 .put("plan", journal.getJSONArray("plan"));
 
         Exception last = null;
-        for (int attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+        boolean shortBatch=journal.optBoolean("short_batch");
+        long deadline=System.nanoTime()+22_000_000_000L;
+        int retries=shortBatch?4:RETRY_DELAYS_MS.length;
+        for (int attempt = 0; attempt <= retries; attempt++) {
             checkPaused();
             try {
-                if (attempt == 0) progress.show("Vymýšlím otázky pro váš výlet…");
+                if (attempt == 0) progress.show("Doplňuji " + body.getJSONArray("plan").length() + " otázek…");
                 JSONObject result = post(body);
                 validate(result);
                 journal.put("server_result", result);
@@ -101,12 +104,12 @@ final class ServerQuizClient {
             } catch (ProcessingException e) {
                 last = e;
                 progress.show(progressText(e));
-                if (attempt >= RETRY_DELAYS_MS.length) break;
-                waitForRetry(RETRY_DELAYS_MS[attempt]);
+                if (attempt >= retries || (shortBatch && System.nanoTime() >= deadline)) break;
+                waitForRetry(shortBatch ? 450L + 250L*attempt : RETRY_DELAYS_MS[attempt]);
             } catch (UnknownHostException | ConnectException | SocketTimeoutException e) {
                 last = e;
                 progress.show("Spojení zakolísalo • navazuji na stejnou přípravu…");
-                if (attempt >= RETRY_DELAYS_MS.length) break;
+                if (attempt >= 1 || shortBatch) break;
                 waitForRetry(RETRY_DELAYS_MS[attempt]);
             }
         }
@@ -138,6 +141,7 @@ final class ServerQuizClient {
     private JSONObject post(JSONObject body) throws Exception {
         checkPaused();
         HttpURLConnection c = openConnection();
+        if(journal.optBoolean("short_batch")){c.setConnectTimeout(3500);c.setReadTimeout(14000);}
         active = c;
         try {
             writeJson(c, body);
@@ -176,8 +180,8 @@ final class ServerQuizClient {
     private static HttpURLConnection openConnection() throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(ENDPOINT).openConnection();
         c.setRequestMethod("POST");
-        c.setConnectTimeout(20000);
-        c.setReadTimeout(300000);
+        c.setConnectTimeout(5000);
+        c.setReadTimeout(32000);
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         c.setDoOutput(true);

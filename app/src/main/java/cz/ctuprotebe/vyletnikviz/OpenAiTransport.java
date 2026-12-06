@@ -11,7 +11,7 @@ class OpenAiTransport implements QuizGeneration.Transport {
     // A phone can briefly lose DNS while switching towers, Wi-Fi access points or power modes.
     // UnknownHost / ConnectException happen before an HTTP response, so retrying them is safe.
     // SocketTimeoutException is intentionally excluded because a POST may already be accepted.
-    static final long[] CONNECTION_RETRY_DELAYS_MS = {2000, 3000, 5000, 8000, 13000, 21000};
+    static final long[] CONNECTION_RETRY_DELAYS_MS = {600, 900, 1400};
     private final String apiKey;
     private final JSONObject journal;
     private final QuizGeneration.Checkpoint checkpoint;
@@ -72,8 +72,8 @@ class OpenAiTransport implements QuizGeneration.Transport {
             progress.show(("queued".equals(response.optString("status")) ? "Čekám na uvolnění AI" : "AI právě pracuje")
                     + " • " + (seconds / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", seconds % 60)
                     + " • Stav potvrzen serverem");
-            if (++polls > 450) throw new SocketTimeoutException("Příprava stále běží. Můžete se k ní později vrátit.");
-            waitForPoll(2000);
+            if (++polls > 45) throw new SocketTimeoutException("Příprava stále běží. Můžete se k ní později vrátit.");
+            waitForPoll(polls < 4 ? 850 : 1800);
             response = retrieve(pending.getString("id"));
         }
         checkPaused();
@@ -88,7 +88,7 @@ class OpenAiTransport implements QuizGeneration.Transport {
         if (!id.matches("resp_[A-Za-z0-9_-]+")) throw new IOException("Neplatný identifikátor uložené přípravy.");
         try {
             return httpWithConnectionRetry("GET",
-                    ENDPOINT + "/" + id + "?include%5B%5D=web_search_call.action.sources", null,
+                    ENDPOINT + "/" + id + (journal.has("call_token") ? "" : "?include%5B%5D=web_search_call.action.sources"), null,
                     "Spojení kolísá, bezpečně navazuji na uloženou úlohu");
         } catch (ApiException e) {
             if (e.status == 404) {
@@ -123,10 +123,11 @@ class OpenAiTransport implements QuizGeneration.Transport {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         active = c;
         try {
-            c.setConnectTimeout(20000); c.setReadTimeout(45000);
+            c.setConnectTimeout(6500); c.setReadTimeout(45000);
             c.setInstanceFollowRedirects(false);
             c.setRequestMethod(method);
             c.setRequestProperty("Authorization", "Bearer " + apiKey);
+            if (body != null && journal.has("call_token")) c.setRequestProperty("Idempotency-Key", journal.getString("call_token"));
             c.setRequestProperty("Content-Type", "application/json");
             if (body != null) {
                 c.setDoOutput(true);
@@ -173,10 +174,17 @@ class OpenAiTransport implements QuizGeneration.Transport {
         ApiException a = (ApiException) e;
         if (a.status == 402) return true;
         if (a.status != 429) return false;
-        return "insufficient_quota".equals(a.code)
-                || "billing_hard_limit_reached".equals(a.code)
-                || "billing_not_active".equals(a.code)
-                || "credits_exhausted".equals(a.code);
+        return creditCode(a.code);
+    }
+
+    private static boolean creditCode(String code) {
+        return "insufficient_quota".equals(code)
+                || "billing_hard_limit_reached".equals(code)
+                || "billing_not_active".equals(code)
+                || "credits_exhausted".equals(code)
+                || "credit_balance_exhausted".equals(code) || "api_key_spend_limit_exceeded".equals(code)
+                || "project_spend_limit_exceeded".equals(code) || "organization_spend_limit_exceeded".equals(code)
+                || "organization_usage_limit_exceeded".equals(code);
     }
 
     static String statusMessage(int code) { return statusMessage(code, ""); }
@@ -184,11 +192,7 @@ class OpenAiTransport implements QuizGeneration.Transport {
     static String statusMessage(int code, String apiCode) {
         if (code == 401) return "OpenAI odmítlo uložený API klíč. Ověřte jej v Připojení k AI.";
         if (code == 403 || code == 404) return "Projekt nemá přístup k požadovanému modelu nebo funkci (HTTP " + code + ").";
-        if (code == 402 || (code == 429 && (
-                "insufficient_quota".equals(apiCode)
-                        || "billing_hard_limit_reached".equals(apiCode)
-                        || "billing_not_active".equals(apiCode)
-                        || "credits_exhausted".equals(apiCode)))) {
+        if (code == 402 || (code == 429 && creditCode(apiCode))) {
             return "OpenAI API hlásí vyčerpaný kredit nebo platební limit.";
         }
         if (code == 429) return "OpenAI hlásí dočasný limit požadavků (HTTP 429). Kredit nemusí být vyčerpaný.";
