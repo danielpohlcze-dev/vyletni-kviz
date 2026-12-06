@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** One producer prepares a small batch while the existing activity handles turns, scoring and trip history. */
+/** Prepares and verifies the whole quiz before handing it to the existing game UI. */
 final class OnlinePlay {
     static final String SOURCES="https://vyletni-kviz-api.daniel-pohl.chatgpt.site/api/round-sources";
     static final long SLOW_START_MS=25000;
@@ -30,14 +30,14 @@ final class OnlinePlay {
     private String active="";
     private boolean busy, waiting, first;
     private Exception lastError;
-    private TextView progress;
+    private TextView progress, countView;
     private long fetchSerial;
     private boolean slow;
 
     OnlinePlay(MainActivity27 activity){a=activity;}
 
     void leave(){
-        epoch++; active=""; busy=false; waiting=false; first=false; lastError=null; progress=null; slow=false;
+        epoch++; active=""; busy=false; waiting=false; first=false; lastError=null; progress=null; countView=null; slow=false;
     }
 
     boolean atWaitScreen(){return waiting;}
@@ -128,7 +128,8 @@ final class OnlinePlay {
             int done=0;try{done=read(active).getJSONArray("ready").length();}catch(Exception ignored){}
             String count="Ověřeno a uloženo: "+done+"/"+a.cfg.count+".";
             if(a.cfg.count-done==1)count+=" Doplňuji poslední otázku.";
-            a.root.addView(a.tv(count+" Hra začne, až budou hotové všechny otázky.",18,true));
+            countView=a.tv(count+" Hra začne, až budou hotové všechny otázky.",18,true);
+            a.root.addView(countView);
         }
         progress=a.tv(first?"Připravuji další dávku otázek…":"Čekám na ověření dalších odpovědí…",18,true);
         a.root.addView(progress);
@@ -151,13 +152,17 @@ final class OnlinePlay {
                 QuizGeneration.Checkpoint save=()->write(id,round);
                 QuizGeneration.Progress status=s->a.runOnUiThread(()->{
                     if(ticket!=epoch || a.isDestroyed())return;
-                    if(progress!=null&&!slow)progress.setText(s);
+                    if(s.startsWith("Ověřeno a uloženo:") && first && countView!=null) {
+                        countView.setText(s+" Hra začne, až budou hotové všechny otázky.");
+                        if(progress!=null)progress.setText("OpenAI dokončuje zbývající otázky…");
+                    } else if(progress!=null&&!slow)progress.setText(s);
                     if(s.startsWith("Přepínám na OpenAI")) a.toast(s);
                 });
                 int before=firstOnDisk(a,id);
                 // Opening the app again can queue behind a previous request that already completed.
                 if(preparing || OnlineRound.playable(round).length()<=before) {
-                    OnlineRound.generate(round,new OnlineRound.Network(){
+                    final boolean parallel=preparing && ParallelRound.eligible(round,!key.isEmpty());
+                    OnlineRound.Network network=new OnlineRound.Network(){
                         void check() throws InterruptedIOException{
                             if(ticket!=epoch)throw new InterruptedIOException("Příprava je pozastavená.");
                         }
@@ -169,9 +174,22 @@ final class OnlinePlay {
                             check();return new ServerQuizClient(job,save::save,status::show).generate();
                         }
                         public JSONObject paid(JSONObject call,JSONObject body) throws Exception{
-                            check();return new OpenAiTransport(key,call,save,status).call(body);
+                            return paidWithCheckpoint(call,body,save);
                         }
-                    },save,status);
+                        public JSONObject paidWithCheckpoint(JSONObject call,JSONObject body,QuizGeneration.Checkpoint phaseSave) throws Exception{
+                            check();return new OpenAiTransport(key,call,phaseSave,parallel ? ignored->{} : status) {
+                                @Override void waitForPoll(long ms) throws InterruptedException, InterruptedIOException {
+                                    check();super.waitForPoll(ms);check();
+                                }
+                            }.call(body);
+                        }
+                    };
+                    if(parallel) {
+                        ParallelRound.generate(round,network,()->{
+                            if(ticket!=epoch)throw new InterruptedIOException("Příprava je pozastavená.");
+                        },save,status);
+                        if(round.getJSONArray("ready").length()==0) OnlineRound.generate(round,network,save,status);
+                    } else OnlineRound.generate(round,network,save,status);
                 }
                 a.runOnUiThread(()->{
                     if(ticket!=epoch || a.isDestroyed())return;
