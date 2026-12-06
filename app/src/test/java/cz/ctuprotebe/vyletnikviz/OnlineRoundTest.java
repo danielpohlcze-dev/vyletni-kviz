@@ -24,7 +24,7 @@ public class OnlineRoundTest {
         final List<Integer> batches=new ArrayList<>();
         final Set<String> tokens=new HashSet<>();
         int drafts,reviews,freeCalls, badSlotOnce;
-        boolean freeLimit, paidKey=true, disconnectReview, wrongEvidence;
+        boolean freeLimit, freeTimeout, paidKey=true, disconnectReview, wrongEvidence;
         public boolean hasKey(){return paidKey;}
         public JSONArray sources(JSONArray slots,String seed)throws Exception{
             batches.add(slots.length());
@@ -63,6 +63,7 @@ public class OnlineRoundTest {
         }
         public JSONObject free(JSONObject job)throws Exception{
             freeCalls++;
+            if(freeTimeout) throw new SocketTimeoutException();
             if(freeLimit) throw new ServerQuizClient.ServerException(429,"ai_usage_limit_exceeded","limit");
             assertFalse(job.getJSONObject("context").toString().contains("soukromá poznámka"));
             JSONArray out=new JSONArray(), slots=job.getJSONArray("plan");
@@ -102,13 +103,22 @@ public class OnlineRoundTest {
         JSONObject r=round(10,false);Network n=new Network();n.freeLimit=true;
         run(r,n);run(r,n);assertEquals(1,n.freeCalls);assertEquals(2,n.drafts);assertEquals("openai",r.getString("provider"));
     }
+    @Test public void slowAppDeploySwitchesOnceAndKeepsQuestionsAndProvider()throws Exception{
+        JSONObject r=round(8,false);Network n=new Network();n.freeTimeout=true;
+        List<String> statuses=new ArrayList<>();
+        OnlineRound.generate(r,n,()->{},statuses::add);
+        assertEquals(1,n.freeCalls);assertEquals(3,OnlineRound.playable(r).length());
+        assertTrue(statuses.contains("Přepínám na OpenAI…"));
+        JSONObject saved=new JSONObject(r.toString());run(saved,n);
+        assertEquals(1,n.freeCalls);assertEquals(8,OnlineRound.playable(saved).length());
+    }
     @Test public void successfulFreeServiceDoesNotCallPaidProvider()throws Exception{
         JSONObject r=round(10,false);Network n=new Network();run(r,n);assertEquals(1,n.freeCalls);assertEquals(0,n.drafts);
         assertEquals(3,OnlineRound.playable(r).length());
     }
     @Test public void quotaWithoutKeyDoesNotGenerateOrDiscardProgress()throws Exception{
         JSONObject r=round(10,false);Network n=new Network();n.freeLimit=true;n.paidKey=false;
-        assertThrows(ServerQuizClient.ServerException.class,()->run(r,n));assertEquals(0,n.drafts);assertTrue(r.has("batch"));
+        assertThrows(MainActivity27.BackupProviderMissingException.class,()->run(r,n));assertEquals(0,n.drafts);assertTrue(r.has("batch"));
         n.paidKey=true;run(r,n);assertEquals(3,OnlineRound.playable(r).length());
     }
     @Test public void unsupportedSourcesAreRejectedWithBoundedRepair()throws Exception{
