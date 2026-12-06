@@ -54,6 +54,34 @@ public class Quiz281DeviceQaTest {
         }
     }
 
+    @Test public void resumeInterruptedPreparationAfterReopening() throws Exception {
+        try(ActivityScenario<MainActivity27> s=ActivityScenario.launch(MainActivity27.class)) {
+            s.onActivity(a->{
+                OnlineRoundDeviceTest.seed(a,"Přerušená příprava","",MainActivity.CHRISTMAS_CATEGORY,true);
+                a.resumeGeneration();
+                a.home();
+                assertTrue(a.prefs.contains("ai_pending"));
+                assertFalse(a.prefs.contains("ai_prepared"));
+                assertNull(a.game);
+            });
+            s.recreate();
+            s.onActivity(a->{assertTrue(a.prefs.contains("ai_pending"));a.resumeGeneration();});
+            final String[] saved={""};
+            for(int i=0;i<120&&saved[0].isEmpty();i++){
+                s.onActivity(a->saved[0]=a.prefs.getString("ai_prepared",""));
+                if(saved[0].isEmpty())Thread.sleep(50);
+            }
+            assertFalse("The interrupted trip must complete from the saved checkpoint",saved[0].isEmpty());
+            assertEquals(10,new JSONObject(saved[0]).getJSONObject("result").getJSONArray("questions").length());
+            s.onActivity(a->{
+                assertFalse(a.prefs.contains("ai_pending"));
+                a.openPrepared();
+                assertTrue(a.cfg.cats.contains(MainActivity.CHRISTMAS_CATEGORY));
+                assertTrue(a.cfg.roundId.isEmpty());
+            });
+        }
+    }
+
     static void tree(View v,StringBuilder out) {
         if(v instanceof TextView) out.append(((TextView)v).getText()).append(" | ");
         if(v instanceof ViewGroup) {
@@ -75,7 +103,7 @@ public class Quiz281DeviceQaTest {
             });
             while(SystemClock.elapsedRealtime()-start<42000 && prepared[0].isEmpty()) {
                 s.onActivity(a->{
-                    prepared[0]=a.prefs.getString("resume","");
+                    prepared[0]=a.prefs.getString("ai_prepared","");
                     pending[0]=a.prefs.contains("ai_pending");
                     StringBuilder ui=new StringBuilder(); tree(a.root,ui);screen[0]=ui.toString();
                 });
@@ -87,8 +115,8 @@ public class Quiz281DeviceQaTest {
                 assertTrue("The screen should explain the delay, or present the stored preparation: "+screen[0],
                     screen[0].contains("Zadání je uložené")||screen[0].contains("Pokračovat v přípravě"));
             } else {
-                int count=new JSONObject(prepared[0]).getJSONArray("questions").length();
-                assertTrue(count>=1&&count<=3);
+                int count=new JSONObject(prepared[0]).getJSONObject("result").getJSONArray("questions").length();
+                assertEquals(3,count);
                 Log.i("Quiz282QA","Live AppDeploy: "+count+" new questions in "+(SystemClock.elapsedRealtime()-start)+" ms");
             }
         }
