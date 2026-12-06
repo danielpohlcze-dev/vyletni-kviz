@@ -125,7 +125,7 @@ final class OnlinePlay {
     private void showWaiting(){
         a.base(); a.title(first?"PŘIPRAVUJI CELÝ KVÍZ":"CHYSTÁM DALŠÍ OTÁZKY",a.cfg.title+" • "+a.cfg.count+" otázek");
         if(first){
-            int done=0;try{done=OnlineRound.playable(read(active)).length();}catch(Exception ignored){}
+            int done=0;try{done=read(active).getJSONArray("ready").length();}catch(Exception ignored){}
             a.root.addView(a.tv("Ověřeno a uloženo: "+done+"/"+a.cfg.count+". Hra začne, až budou hotové všechny otázky.",18,true));
         }
         progress=a.tv(first?"Připravuji další dávku otázek…":"Čekám na ověření dalších odpovědí…",18,true);
