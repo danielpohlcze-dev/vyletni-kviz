@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 /** One producer prepares a small batch while the existing activity handles turns, scoring and trip history. */
 final class OnlinePlay {
     static final String SOURCES="https://vyletni-kviz-api.daniel-pohl.chatgpt.site/api/round-sources";
+    static final long SLOW_START_MS=25000;
     private static final ExecutorService WORKER=Executors.newSingleThreadExecutor();
     private final MainActivity27 a;
     private volatile long epoch;
@@ -30,11 +31,13 @@ final class OnlinePlay {
     private boolean busy, waiting, first;
     private Exception lastError;
     private TextView progress;
+    private long fetchSerial;
+    private boolean slow;
 
     OnlinePlay(MainActivity27 activity){a=activity;}
 
     void leave(){
-        epoch++; active=""; busy=false; waiting=false; first=false; lastError=null; progress=null;
+        epoch++; active=""; busy=false; waiting=false; first=false; lastError=null; progress=null; slow=false;
     }
 
     boolean atWaitScreen(){return waiting;}
@@ -120,10 +123,10 @@ final class OnlinePlay {
     }
 
     private void showWaiting(){
-        a.base(); a.title(first?"PŘIPRAVUJI CELÝ KVÍZ":"CHYSTÁM DALŠÍ OTÁZKY",a.cfg.title+" • "+a.cfg.count+" otázek");
+        a.base(); a.title(first?"CHYSTÁM PRVNÍ OTÁZKY":"CHYSTÁM DALŠÍ OTÁZKY",a.cfg.title+" • "+a.cfg.count+" otázek");
         if(first){
             int done=0;try{done=OnlineRound.playable(read(active)).length();}catch(Exception ignored){}
-            a.root.addView(a.tv("Ověřeno a uloženo: "+done+"/"+a.cfg.count+" otázek. Hra začne až po dokončení celé sady.",18,true));
+            a.root.addView(a.tv("Ověřeno a uloženo: "+done+"/"+a.cfg.count+". Jakmile jsou první otázky ověřené, můžeš hrát.",18,true));
         }
         progress=a.tv(first?"Připravuji další dávku otázek…":"Čekám na ověření dalších odpovědí…",18,true);
         a.root.addView(progress);
@@ -132,8 +135,13 @@ final class OnlinePlay {
 
     private void fetch(){
         if(busy || active.isEmpty()) return;
-        busy=true;lastError=null;
-        final String id=active, key=a.getSecret();final long ticket=epoch;final boolean preparing=first;
+        busy=true;lastError=null;slow=false;
+        final String id=active, key=a.getSecret();final long ticket=epoch, serial=++fetchSerial;final boolean preparing=first;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+            if(ticket!=epoch||serial!=fetchSerial||!busy||a.isDestroyed())return;
+            slow=true;
+            if(waiting&&progress!=null)progress.setText(slowMessage(key.isEmpty()));
+        },SLOW_START_MS);
         WORKER.execute(()->{
             if(ticket!=epoch) return;
             try {
@@ -141,7 +149,7 @@ final class OnlinePlay {
                 QuizGeneration.Checkpoint save=()->write(id,round);
                 QuizGeneration.Progress status=s->a.runOnUiThread(()->{
                     if(ticket!=epoch || a.isDestroyed())return;
-                    if(progress!=null)progress.setText(s);
+                    if(progress!=null&&!slow)progress.setText(s);
                     if(s.startsWith("AppDeploy ohlásil")) a.toast(s);
                 });
                 int before=firstOnDisk(a,id);
@@ -188,24 +196,43 @@ final class OnlinePlay {
     private void deliver(JSONObject round) throws Exception {
         JSONArray qs=OnlineRound.playable(round);
         if(qs.length()==0) throw new IOException("Server zatím nevrátil ověřenou otázku.");
-        if(first && qs.length()<round.getJSONArray("plan").length()){
-            showWaiting();
-            fetch();
-            return;
-        }
         Set<String> seen=new LinkedHashSet<>();
         JSONArray old=new JSONArray(a.prefs.getString("online_recent","[]"));
         for(int i=0;i<old.length();i++)seen.add(old.getString(i));
         addTitles(seen,round.getJSONArray("ready"));
         a.prefs.edit().putString("online_recent",tail(seen).toString()).apply();
         if(first){
-            a.storePrepared(new JSONObject().put("questions",qs),round.getJSONObject("context"),active);
+            if(a.prefs.contains("resume")){
+                new AlertDialog.Builder(a).setTitle("Máš rozehraný kvíz")
+                    .setMessage("První ověřené otázky nového kvízu jsou připravené. Zahájením nového kvízu nahradíš rozehranou hru.")
+                    .setPositiveButton("Hrát nový",(d,w)->{
+                        try { startOnlineGame(qs); }
+                        catch(Exception e){lastError=e;showError(e);}
+                    })
+                    .setNegativeButton("Nechat rozehraný",(d,w)->a.home()).show();
+            }else startOnlineGame(qs);
             return;
         }
         a.parse(new JSONObject().put("questions",qs));a.cfg.personalized=true;a.specials();
         boolean advance=waiting;
         first=false;waiting=false;progress=null;lastError=null;
         if(advance){ a.advanceReady(); } else a.saveResume();
+    }
+
+    private void startOnlineGame(JSONArray qs) throws Exception {
+        a.parse(new JSONObject().put("questions",qs));
+        a.cfg.personalized=true;
+        a.gameFinished=false;
+        a.game=new MainActivity.State(a.players.size());
+        a.undo.clear();a.redo.clear();a.specials();
+        if(!a.saveResume(false,true))throw new IOException("Hru nelze bezpečně uložit. Zkus uvolnit místo v telefonu.");
+        first=false;waiting=false;progress=null;lastError=null;
+        a.question();
+    }
+
+    static String slowMessage(boolean noOpenAiKey) {
+        return "Server zatím nedodal ověřené otázky. Zadání je uložené. Můžeš počkat nebo pokračovat později."
+                +(noOpenAiKey?" Pokud se to opakuje, zkontroluj v Připojení k AI možnost zálohy přes OpenAI.":"");
     }
 
     private void showError(Exception e) {
