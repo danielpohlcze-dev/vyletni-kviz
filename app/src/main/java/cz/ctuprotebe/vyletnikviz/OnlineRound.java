@@ -10,7 +10,7 @@ import java.util.Set;
 /** Generates only the next playable batch. The journal stores accepted slots and each in-flight call. */
 final class OnlineRound {
     static final String MODEL = "gpt-6-luna";
-    static final int FIRST = 3, FOLLOWING = 5;
+    static final int FIRST = 3, FOLLOWING = 5, OPENAI_BATCH = 10;
     static final String RULES =
             "Piš zajímavý výletní kvíz česky. Jedna přímá otázka (4–11 slov, nejvýše 74 znaků), "
             + "čtyři různé možnosti (1–4 slova, nejvýše 32 znaků), jedna krátká věta vysvětlení (nejvýše 84 znaků). "
@@ -80,7 +80,8 @@ final class OnlineRound {
     static void generate(JSONObject round, Network net, QuizGeneration.Checkpoint save, QuizGeneration.Progress status) throws Exception {
         int first=playable(round).length(), total=round.getJSONArray("plan").length();
         if (first >= total) return;
-        int end=round.optInt("batch_end",Math.min(total,first+(first==0?FIRST:FOLLOWING)));
+        int batchSize="openai".equals(round.getString("provider")) ? OPENAI_BATCH : (first==0?FIRST:FOLLOWING);
+        int end=round.optInt("batch_end",Math.min(total,first+batchSize));
         round.put("batch_end",end);
         for (int turn=0;turn<2;turn++) {
             JSONObject batch=job(round,end);
