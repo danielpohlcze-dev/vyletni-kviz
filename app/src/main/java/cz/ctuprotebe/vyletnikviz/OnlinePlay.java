@@ -23,7 +23,6 @@ import java.util.concurrent.Executors;
 /** Prepares and verifies the whole quiz before handing it to the existing game UI. */
 final class OnlinePlay {
     static final String SOURCES="https://vyletni-kviz-api.daniel-pohl.chatgpt.site/api/round-sources";
-    static final long SLOW_START_MS=25000;
     private static final ExecutorService WORKER=Executors.newSingleThreadExecutor();
     private final MainActivity27 a;
     private volatile long epoch;
@@ -31,13 +30,11 @@ final class OnlinePlay {
     private boolean busy, waiting, first;
     private Exception lastError;
     private TextView progress, countView;
-    private long fetchSerial;
-    private boolean slow;
 
     OnlinePlay(MainActivity27 activity){a=activity;}
 
     void leave(){
-        epoch++; active=""; busy=false; waiting=false; first=false; lastError=null; progress=null; countView=null; slow=false;
+        epoch++; active=""; busy=false; waiting=false; first=false; lastError=null; progress=null; countView=null;
     }
 
     boolean atWaitScreen(){return waiting;}
@@ -52,12 +49,12 @@ final class OnlinePlay {
     }
 
     void begin(){
+        if(a.getSecret().isEmpty()){a.toast("Nejdřív nastav klíč OpenAI v Připojení k AI.");a.connection();return;}
         try {
             leave();
             String id=MainActivity27.newRequestId();
             JSONArray recent=recent();
-            JSONObject round=OnlineRound.create(id,a.generationPlan(),a.generationContext(),recent,
-                    !a.getSecret().isEmpty() && a.prefs.getBoolean("direct_first",true));
+            JSONObject round=OnlineRound.create(id,a.generationPlan(),a.generationContext(),recent,true).put("engine",2);
             JSONObject pending=new JSONObject().put("version",28).put("id",id);
             if(!a.prefs.edit().putString("round_"+id,round.toString()).putString("ai_pending",pending.toString()).commit())
                 throw new IOException();
@@ -138,24 +135,23 @@ final class OnlinePlay {
 
     private void fetch(){
         if(busy || active.isEmpty()) return;
-        busy=true;lastError=null;slow=false;
-        final String id=active, key=a.getSecret();final long ticket=epoch, serial=++fetchSerial;final boolean preparing=first;
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
-            if(ticket!=epoch||serial!=fetchSerial||!busy||a.isDestroyed())return;
-            slow=true;
-            if(waiting&&progress!=null)progress.setText(slowMessage(key.isEmpty()));
-        },SLOW_START_MS);
+        busy=true;lastError=null;
+        final String id=active, key=a.getSecret();final long ticket=epoch;final boolean preparing=first;
         WORKER.execute(()->{
             if(ticket!=epoch) return;
             try {
                 JSONObject round=read(id);
                 QuizGeneration.Checkpoint save=()->write(id,round);
+                if(preparing && OnlineRound.useDirectEngine(round)) save.save();
+                if("openai".equals(round.optString("provider")) && key.isEmpty()
+                        && OnlineRound.playable(round).length()<round.getJSONArray("plan").length())
+                    throw new MainActivity27.BackupProviderMissingException();
                 QuizGeneration.Progress status=s->a.runOnUiThread(()->{
                     if(ticket!=epoch || a.isDestroyed())return;
                     if(s.startsWith("Ověřeno a uloženo:") && first && countView!=null) {
                         countView.setText(s+" Hra začne, až budou hotové všechny otázky.");
                         if(progress!=null)progress.setText("OpenAI dokončuje zbývající otázky…");
-                    } else if(progress!=null&&!slow)progress.setText(s);
+                    } else if(progress!=null)progress.setText(s);
                     if(s.startsWith("Přepínám na OpenAI")) a.toast(s);
                 });
                 int before=firstOnDisk(a,id);
@@ -247,7 +243,7 @@ final class OnlinePlay {
                 : e instanceof OpenAiTransport.ApiException ? e.getMessage()
                 : e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException ?
                 "Nepodařilo se spojit s AI serverem ani po opakovaných pokusech. Wi-Fi může fungovat normálně. Hotové otázky zůstávají uložené; pokračování naváže na rozpracovanou úlohu."
-                : e instanceof java.net.SocketTimeoutException ? "AI server nestihl odpovědět. Hotové otázky zůstávají uložené; pokračování naváže na uloženou přípravu."
+                : e instanceof java.net.SocketTimeoutException ? "OpenAI ještě nedokončilo přípravu. Pokračování nejdřív načte už odeslanou úlohu."
                 : e instanceof ServerQuizClient.ServerException || e instanceof QuizGeneration.QualityException || e instanceof IOException ?
                 e.getMessage() : "Data od poskytovatele se nepodařilo načíst. Můžete přípravu zopakovat.";
         if(progress!=null)progress.setText("Zadání je uložené. "+message);
